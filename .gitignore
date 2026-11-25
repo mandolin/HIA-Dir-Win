@@ -1,0 +1,22 @@
+# 构建产物
+bin/
+obj/
+out/
+dist/
+publish/
+build/
+*.user
+*.suo
+.vs/
+.vscode/
+TestResults/
+
+# 依赖与临时
+node_modules/
+temp/
+tmp/
+output/
+*.log
+
+# 私有工作区（固定在外层 WorkZone）
+/work-zone/
