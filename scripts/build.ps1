@@ -121,6 +121,8 @@ $appExe = Invoke-Cl @(
     (Join-Path $src 'core\layout_tree.cpp'),
     (Join-Path $src 'core\pane_state.cpp'),
     (Join-Path $src 'core\snapshot.cpp'),
+    (Join-Path $src 'core\async_enumerator.cpp'),
+    (Join-Path $src 'core\directory_watcher.cpp'),
     (Join-Path $src 'core\file_operations.cpp'),
     (Join-Path $src 'core\operation_queue.cpp'),
     (Join-Path $src 'core\search.cpp'),

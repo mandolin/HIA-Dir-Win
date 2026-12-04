@@ -9,7 +9,9 @@
 // </lang>
 #include "file_operations.h"
 #include "hit_test.h"
+#include "async_enumerator.h"
 #include "compare.h"
+#include "directory_watcher.h"
 #include "layout_tree.h"
 #include "operation_queue.h"
 #include "search.h"
@@ -21,7 +23,9 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <chrono>
 #include <fstream>
+#include <memory>
 #include <thread>
 #include <unordered_map>
 
@@ -33,6 +37,10 @@ struct AppState {
     hid::Renderer* renderer = nullptr;
     hid::ThemeId theme = hid::ThemeId::Light;
     hid::OperationQueue operations;
+    hid::AsyncEnumerator enumerator;
+    hid::DirectoryWatcher watcher;
+    // 当前展示的快照（含异步枚举完成后的替换），unique_ptr 保证指针稳定。
+    std::unordered_map<hid::PaneId, std::unique_ptr<hid::DirectorySnapshot>> snapshots;
 
     // 鼠标拖动分隔条状态。
     bool dragging_splitter = false;
@@ -86,14 +94,14 @@ static const wchar_t* kDemoPaths[] = {
     L"C:\\Users\\admin\\Downloads",
 };
 
-void ApplyPreset(hid::LayoutPreset preset) {
-    g_app.workspace.layout = hid::LayoutTree::FromPreset(preset);
-    g_app.workspace.reconcile_panes();
-
-    // 快照由全局容器持有，指针在容器扩容后仍稳定（unique_ptr 管理堆对象）。
-    static std::vector<std::unique_ptr<hid::DirectorySnapshot>> keeper;
-    keeper.clear();
+// 按当前布局装配窗格：空快照占位 + 异步枚举请求。
+// ApplyPreset 与 LoadWorkspace 共用，避免两条装配路径产生不一致。
+void PopulatePanes() {
+    // 异步枚举：先放空快照占位，UI 立即响应；后台线程枚举完成后
+    // 由 WM_TIMER 取回结果替换。避免 16 窗格启动时同步阻塞数秒。
     g_app.render_data.clear();
+    g_app.snapshots.clear();
+    g_app.enumerator.CancelAll();
 
     std::size_t index = 0;
     for (const auto& pane : g_app.workspace.panes) {
@@ -101,7 +109,6 @@ void ApplyPreset(hid::LayoutPreset preset) {
         const std::wstring path = kDemoPaths[index % (sizeof(kDemoPaths) / sizeof(kDemoPaths[0]))];
         ++index;
 
-        // 更新窗格的活动标签，使路径栏显示真实目录。
         if (state && !state->tabs.empty()) {
             state->tabs[state->active_tab].path = path;
             const auto slash = path.find_last_of(L"\\/");
@@ -110,14 +117,24 @@ void ApplyPreset(hid::LayoutPreset preset) {
         }
 
         auto snapshot = std::make_unique<hid::DirectorySnapshot>();
-        hid::EnumerateDirectory(path, *snapshot);
-        keeper.push_back(std::move(snapshot));
+        snapshot->path = path;
+        auto* raw = snapshot.get();
+        g_app.snapshots[pane.id] = std::move(snapshot);
 
         hid::PaneRenderData data;
         data.state = state;
-        data.snapshot = keeper.back().get();
+        data.snapshot = raw;
         g_app.render_data[pane.id] = data;
+
+        g_app.enumerator.Request(pane.id, path);
+        g_app.watcher.Watch(pane.id, path);
     }
+}
+
+void ApplyPreset(hid::LayoutPreset preset) {
+    g_app.workspace.layout = hid::LayoutTree::FromPreset(preset);
+    g_app.workspace.reconcile_panes();
+    PopulatePanes();
 }
 
 // 布局持久化：写入/读取用户目录下的 JSON 文本文件（首版用序列化字符串）。
@@ -152,28 +169,7 @@ bool LoadWorkspace() {
     g_app.workspace.layout = std::move(*restored);
     g_app.workspace.reconcile_panes();
 
-    // 重新装配每个窗格的快照（与 ApplyPreset 相同的流程，但不重建布局）。
-    static std::vector<std::unique_ptr<hid::DirectorySnapshot>> keeper;
-    keeper.clear();
-    g_app.render_data.clear();
-    std::size_t index = 0;
-    for (const auto& pane : g_app.workspace.panes) {
-        auto* state = g_app.workspace.find_pane(pane.id);
-        const std::wstring path = kDemoPaths[index++ % (sizeof(kDemoPaths) / sizeof(kDemoPaths[0]))];
-        if (state && !state->tabs.empty()) {
-            state->tabs[state->active_tab].path = path;
-            const auto slash = path.find_last_of(L"\\/");
-            state->tabs[state->active_tab].name =
-                slash == std::wstring::npos ? path : path.substr(slash + 1);
-        }
-        auto snapshot = std::make_unique<hid::DirectorySnapshot>();
-        hid::EnumerateDirectory(path, *snapshot);
-        keeper.push_back(std::move(snapshot));
-        hid::PaneRenderData data;
-        data.state = state;
-        data.snapshot = keeper.back().get();
-        g_app.render_data[pane.id] = data;
-    }
+    PopulatePanes();
     return true;
 }
 
@@ -229,6 +225,8 @@ static std::vector<std::unique_ptr<hid::DirectorySnapshot>> g_result_keeper;
 // 后台递归搜索完成标志与结果（UI 线程在 WM_TIMER 中消费）。
 static std::atomic<bool> g_search_done{false};
 static std::vector<hid::SearchHit> g_search_hits;
+static std::atomic<bool> g_compare_done{false};
+static hid::DirectorySnapshot g_compare_snapshot;
 
 // 从 SearchHit 列表构造一个可显示的快照。
 hid::DirectorySnapshot MakeResultSnapshot(const std::vector<hid::SearchHit>& hits) {
@@ -290,23 +288,10 @@ void StartRecursiveSearch() {
 }
 
 // Ctrl+Shift+C：比较焦点窗格与另一个窗格。
-void StartCompare() {
-    const auto pane = g_app.workspace.focused_pane;
-    const auto it = g_app.render_data.find(pane);
-    if (it == g_app.render_data.end() || !it->second.snapshot) return;
-
-    // 取另一个窗格作为比较对象。
-    hid::DirectorySnapshot* other = nullptr;
-    for (const auto& [id, data] : g_app.render_data) {
-        if (id != pane && data.snapshot) { other = data.snapshot; break; }
-    }
-    if (!other) return;
-
-    auto report = hid::CompareSnapshots(*it->second.snapshot, *other,
-                                        hid::CompareField::SizeAndTime);
-    // 把比较结果转成快照：名称 + 结果标记放入 size 字段的低位用于显示。
+hid::DirectorySnapshot MakeCompareResultSnapshot(const hid::CompareReport& report) {
     hid::DirectorySnapshot result;
     result.path = L"<比较结果>";
+    result.enumerated = true;
     for (const auto& row : report.rows) {
         hid::FileRecord record{};
         record.frn = row.left_frn ? row.left_frn : row.right_frn;
@@ -319,7 +304,32 @@ void StartCompare() {
         record.name_length = static_cast<std::uint32_t>(label.size());
         result.records.push_back(record);
     }
-    EnterResultMode(std::move(result));
+    return result;
+}
+
+void StartCompare() {
+    const auto pane = g_app.workspace.focused_pane;
+    const auto it = g_app.render_data.find(pane);
+    if (it == g_app.render_data.end() || !it->second.snapshot) return;
+
+    hid::DirectorySnapshot* other = nullptr;
+    for (const auto& [id, data] : g_app.render_data) {
+        if (id != pane && data.snapshot) { other = data.snapshot; break; }
+    }
+    if (!other) return;
+
+    // 拷贝快照到后台线程，避免 UI 线程在比较期间修改数据。
+    // 100 万文件比较实测 1200 ms，必须异步。
+    auto left = std::make_shared<hid::DirectorySnapshot>(*it->second.snapshot);
+    auto right = std::make_shared<hid::DirectorySnapshot>(*other);
+    g_compare_done.store(false);
+
+    std::thread([left, right]() {
+        auto report = hid::CompareSnapshots(*left, *right,
+                                            hid::CompareField::SizeAndTime);
+        g_compare_snapshot = MakeCompareResultSnapshot(report);
+        g_compare_done.store(true);
+    }).detach();
 }
 
 // Esc：退出筛选或结果模式，恢复原目录。
@@ -663,14 +673,45 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             InvalidateRect(hwnd, nullptr, TRUE);
         }
 
+        // 后台比较完成：在 UI 线程切换结果视图。
+        if (g_compare_done.load()) {
+            g_compare_done.store(false);
+            EnterResultMode(hid::DirectorySnapshot(std::move(g_compare_snapshot)));
+            InvalidateRect(hwnd, nullptr, TRUE);
+        }
+
+        // 目录变更通知（E9）：外部程序改动也触发对应窗格异步刷新。
+        for (const auto& dirty : g_app.watcher.PollDirty()) {
+            const auto it = g_app.render_data.find(dirty.pane_id);
+            if (it != g_app.render_data.end() && it->second.snapshot &&
+                !it->second.snapshot->path.empty() &&
+                it->second.snapshot->path[0] != L'<') {
+                g_app.enumerator.Request(dirty.pane_id, it->second.snapshot->path);
+            }
+        }
+
+        // 异步枚举完成：在 UI 线程替换快照，不阻塞消息循环。
+        auto enum_results = g_app.enumerator.PollCompleted();
+        for (auto& result : enum_results) {
+            const auto it = g_app.render_data.find(result.pane_id);
+            if (it == g_app.render_data.end() || !result.snapshot) continue;
+            auto* raw = result.snapshot.get();
+            g_app.snapshots[result.pane_id] = std::move(result.snapshot);
+            it->second.snapshot = raw;
+        }
+        if (!enum_results.empty()) InvalidateRect(hwnd, nullptr, TRUE);
+
         hid::OperationStatus status;
         if (g_app.operations.Poll(status)) {
-            // 操作完成：源窗格与目标窗格都刷新（契约 §6）。
-            // 首版简化为重新枚举所有窗格；USN 驱动刷新留后续周期。
-            for (const auto& pane : g_app.workspace.panes) {
-                const auto it = g_app.render_data.find(pane.id);
-                if (it == g_app.render_data.end() || !it->second.snapshot) continue;
-                hid::EnumerateDirectory(it->second.snapshot->path, *it->second.snapshot);
+            // 操作完成：异步重新枚举（契约 §6）。结果模式下跳过，
+            // 因为 <搜索结果>/<比较结果> 不是真实目录。
+            if (!g_app.result_mode) {
+                for (const auto& [pane_id, data] : g_app.render_data) {
+                    if (data.snapshot && !data.snapshot->path.empty() &&
+                        data.snapshot->path[0] != L'<') {
+                        g_app.enumerator.Request(pane_id, data.snapshot->path);
+                    }
+                }
             }
             InvalidateRect(hwnd, nullptr, TRUE);
         }
@@ -715,12 +756,34 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
     // 设置定时器轮询后台操作进度，保证 UI 不阻塞。
     SetTimer(hwnd, 1, 100, nullptr);
 
+    // UI 消息延迟采样（E10）：记录每条消息的处理耗时，
+    // 退出时写 ui-latency.txt 供复核。16 ms 来自 ADR-0004 预算。
+    std::size_t message_count = 0;
+    std::size_t over_budget = 0;
+    double max_ms = 0.0;
+    double total_ms = 0.0;
+
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0)) {
+        const auto t0 = std::chrono::steady_clock::now();
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
+        const auto t1 = std::chrono::steady_clock::now();
+        const double ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+        ++message_count;
+        total_ms += ms;
+        if (ms > 16.0) ++over_budget;
+        if (ms > max_ms) max_ms = ms;
     }
 
     KillTimer(hwnd, 1);
+
+    // 采样结果落盘，便于跨会话复核（不在 UI 线程做重活）。
+    std::wofstream latency(L"ui-latency.txt", std::ios::trunc);
+    latency << L"messages=" << message_count << L"\n"
+            << L"over_16ms=" << over_budget << L"\n"
+            << L"max_ms=" << max_ms << L"\n"
+            << L"avg_ms=" << (message_count ? total_ms / message_count : 0.0) << L"\n";
+
     return static_cast<int>(msg.wParam);
 }

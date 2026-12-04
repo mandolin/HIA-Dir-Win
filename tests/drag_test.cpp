@@ -11,6 +11,9 @@ struct FindContext { const wchar_t* title; HWND found = nullptr; };
 
 static BOOL CALLBACK EnumProc(HWND hwnd, LPARAM lparam) {
     auto* ctx = reinterpret_cast<FindContext*>(lparam);
+    wchar_t class_name[128] = {};
+    GetClassNameW(hwnd, class_name, 128);
+    if (std::wcscmp(class_name, L"HIA-Dir-Window") != 0) return TRUE;
     wchar_t text[256] = {};
     GetWindowTextW(hwnd, text, 256);
     if (std::wcscmp(text, ctx->title) == 0) { ctx->found = hwnd; return FALSE; }

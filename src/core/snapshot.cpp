@@ -90,6 +90,7 @@ bool EnumerateDirectory(const std::wstring& path, DirectorySnapshot& out) {
     }
 
     CloseHandle(handle);
+    out.enumerated = true;
 
     const auto finish = std::chrono::steady_clock::now();
     out.enumerate_ms = static_cast<std::uint64_t>(

@@ -400,6 +400,13 @@ void Renderer::DrawPane(const PaneRenderData& data,
                       bounds.right - 8, y + list_row_h},
                      TokenColor(theme, Token::TextPrimary));
         }
+
+        // 异步枚举期间列表为空：给出明确反馈，避免用户以为卡死。
+        if (row_total == 0 && !data.snapshot->enumerated) {
+            DrawText(L"正在枚举…",
+                     {list_left + 8, list_top + 8, bounds.right - 8, list_top + 28},
+                     TokenColor(theme, Token::TextSecondary));
+        }
     }
 
     // 窗格状态栏。

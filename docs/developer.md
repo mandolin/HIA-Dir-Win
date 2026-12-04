@@ -99,6 +99,20 @@ scripts/
 
 性能实测见私有 WorkZone `dev/evidence/W-hid-P6-performance.md`。
 
+## 异步化与变更监听
+
+`src/core/async_enumerator.cpp`：单后台线程串行枚举，避免 16 窗格同时枚举争用磁盘。请求带 generation，新请求使旧结果失效。UI 线程只在 `WM_TIMER` 中取回结果并替换快照。
+
+`src/core/directory_watcher.cpp`：`ReadDirectoryChangesW` 监听每个窗格目录，外部程序改动也标记脏窗格，触发异步重枚举（契约 E9 的实用实现，非 USN Journal）。
+
+`src/main.cpp`：100 万文件比较移到后台线程；UI 消息循环采样 `DispatchMessage` 耗时并写入 `ui-latency.txt`（E10 实测）。
+
+**铁律**：后台线程只写全局结果或线程安全容器，不碰 UI 状态；所有 UI 变更在 WM_TIMER 中完成。
+
+`DirectorySnapshot::enumerated` 区分"枚举中"与"真空目录"，列表为空时显示"正在枚举…"。
+
+性能与交接见私有 WorkZone `dev/evidence/W-hid-P7-performance.md` 与 `dev/plans/handover.md`。
+
 ## 视觉验证
 
 D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏幕 DC + BitBlt 抓取：

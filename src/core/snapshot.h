@@ -34,6 +34,7 @@ struct DirectorySnapshot {
     std::vector<wchar_t> string_pool;
     std::uint64_t usn = 0;              // 枚举完成时的 USN 游标
     std::uint64_t enumerate_ms = 0;     // 枚举耗时（性能记录）
+    bool enumerated = false;            // 是否已完成一次枚举（区分"枚举中"与"空目录"）
 
     // 取文件名（不分配，返回指向字符串池的视图）。
     std::wstring_view name_of(const FileRecord& record) const noexcept {
@@ -47,6 +48,7 @@ struct DirectorySnapshot {
         string_pool.clear();
         usn = 0;
         enumerate_ms = 0;
+        enumerated = false;
     }
 };
 
