@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <cstdio>
 #include <cwchar>
+#include <cwctype>
 
 struct FindContext {
     const wchar_t* title;
@@ -26,7 +27,7 @@ static BOOL CALLBACK EnumProc(HWND hwnd, LPARAM lparam) {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) {
-        fwprintf(stderr, L"usage: capture.exe <window-title> <output.bmp>\n");
+        fwprintf(stderr, L"usage: capture.exe <window-title> <output.bmp> [keys]\n");
         return 1;
     }
 
@@ -42,6 +43,20 @@ int wmain(int argc, wchar_t** argv) {
     ShowWindow(ctx.found, SW_RESTORE);
     SetForegroundWindow(ctx.found);
     Sleep(300); // 等待窗口真正置前并完成一帧绘制
+
+    // 可选参数：截图前发送的 Ctrl+键组合（如 "ts" = Ctrl+T + Ctrl+S）。
+    // 用于验证树三态与状态栏三态的渲染。
+    if (argc >= 4) {
+        for (const wchar_t* key = argv[3]; *key; ++key) {
+            const WORD vk = static_cast<WORD>(std::towupper(*key));
+            keybd_event(VK_CONTROL, 0, 0, 0);
+            keybd_event(vk, 0, 0, 0);
+            keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+            keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+            Sleep(200);
+        }
+        Sleep(300);
+    }
 
     RECT rect{};
     GetWindowRect(ctx.found, &rect);

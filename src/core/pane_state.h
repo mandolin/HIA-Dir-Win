@@ -55,6 +55,8 @@ struct PaneState {
 
     // 树（PerPane 模式下生效）。
     bool tree_open = true;
+    // 用户选择在窄窗格下仍强制展开独立树（高分辨率大屏需求）。
+    bool force_tree = false;
     std::unordered_set<std::wstring> expanded_tree_nodes;
 
     // 选中项以文件引用号（FRN）为键，避免重命名后状态错乱。

@@ -191,17 +191,125 @@ void Renderer::DrawPane(const PaneRenderData& data,
                  TokenColor(theme, Token::TextPrimary));
     }
 
-    // 合并行：路径 + 视图 + 筛选（文本示意）。
-    const D2D1_RECT_F unified = {bounds.left + 6, bounds.top + metrics.tab_height,
-                                 bounds.right - 6, bounds.top + header_h};
-    if (data.state) {
-        DrawText(data.state->current_path(), unified,
-                 TokenColor(theme, Token::TextSecondary));
+    // 合并行：导航按钮 + 路径框 + 视图切换 + 筛选框 + 溢出按钮。
+    // 窄窗格按设计降级：视图切换折叠为图标、筛选框收进溢出菜单。
+    const float row_y = bounds.top + metrics.tab_height;
+    const float row_h = metrics.header_height;
+    const float pane_w = Width(bounds);
+    const bool compact = pane_w < 420.0f;
+    const bool tiny = pane_w < 240.0f;
+    float x = bounds.left + 6;
+
+    // 导航按钮（← → ↑，tiny 时只留 ↑）。
+    const wchar_t* nav_arrows[] = {L"←", L"→", L"↑"};
+    const int nav_count = tiny ? 1 : 3;
+    for (int i = 0; i < nav_count; ++i) {
+        const D2D1_RECT_F btn = {x, row_y + 4, x + 18, row_y + row_h - 4};
+        DrawText(nav_arrows[i], btn, TokenColor(theme, Token::TextSecondary));
+        x += 20;
     }
 
-    // 文件列表：只绘制可见行（虚拟化）。
+    // 路径框：绘制边框 + 中段省略文本。路径框与筛选框按 1:1 分配剩余空间。
+    const float available = bounds.right - 6 - x - (tiny ? 20 : 70);
+    const float path_w = (std::max)(60.0f, available * 0.5f);
+    const D2D1_RECT_F path_box = {x, row_y + 4, x + path_w, row_y + row_h - 4};
+    brush_->SetColor(ToD2D(TokenColor(theme, Token::BorderSubtle)));
+    target_->DrawRectangle(path_box, brush_, 1.0f);
+    if (data.state) {
+        // 中段省略：保留尾部（当前目录），因为尾部信息更重要。
+        const auto path = data.state->current_path();
+        std::wstring shown = path;
+        const std::size_t max_chars = static_cast<std::size_t>((std::max)(4.0f, path_w / 6.5f));
+        if (shown.size() > max_chars) {
+            shown = L"…" + path.substr(path.size() - max_chars + 1);
+        }
+        DrawText(shown, {path_box.left + 4, path_box.top, path_box.right - 2, path_box.bottom},
+                 TokenColor(theme, Token::TextPrimary));
+    }
+    x += path_w + 4;
+
+    // 视图切换：非 tiny 时绘制（compact 只显示当前项）。
+    if (!tiny) {
+        const wchar_t* views[] = {L"详情", L"图标", L"列"};
+        const wchar_t* current = data.state
+            ? views[static_cast<int>(data.state->view_mode)] : views[0];
+        const int shown_views = compact ? 1 : 3;
+        const float view_start = x;
+        for (int i = 0; i < shown_views; ++i) {
+            const wchar_t* label = compact ? current : views[i];
+            const float vw = compact ? 30.0f : 28.0f;
+            const D2D1_RECT_F box = {x, row_y + 4, x + vw, row_y + row_h - 4};
+            const bool active = !compact && data.state &&
+                                static_cast<int>(data.state->view_mode) == i;
+            if (active) {
+                brush_->SetColor(ToD2D(TokenColor(theme, Token::AccentDefault)));
+                target_->FillRectangle(box, brush_);
+            }
+            DrawText(label, box, active ? TokenColor(theme, Token::TextOnAccent)
+                                        : TokenColor(theme, Token::TextSecondary));
+            x += vw;
+            if (compact) break;
+        }
+        (void)view_start;
+        x += 4;
+    }
+
+    // 筛选框：非 tiny 时绘制。
+    if (!tiny) {
+        const float filter_w = (std::max)(60.0f, available * 0.5f - 4);
+        const D2D1_RECT_F filter_box = {x, row_y + 4, x + filter_w, row_y + row_h - 4};
+        brush_->SetColor(ToD2D(TokenColor(theme, Token::BorderSubtle)));
+        target_->DrawRectangle(filter_box, brush_, 1.0f);
+        const std::wstring filter_hint = data.state && !data.state->filter_text.empty()
+            ? data.state->filter_text : L"⌕";
+        DrawText(filter_hint,
+                 {filter_box.left + 4, filter_box.top, filter_box.right - 2, filter_box.bottom},
+                 TokenColor(theme, Token::TextDisabled));
+        x += filter_w + 4;
+    }
+
+    // 溢出按钮（⋮）：compact 或 tiny 时可见，收起被折叠的控件。
+    if (compact) {
+        const D2D1_RECT_F more = {bounds.right - 22, row_y + 4,
+                                  bounds.right - 4, row_y + row_h - 4};
+        DrawText(L"⋮", more, TokenColor(theme, Token::TextSecondary));
+    }
+
+    // PerPane 模式：窗格内独立树。窗格宽度不足 400px 时默认折叠，
+    // 但 force_per_pane_tree 由用户选择优先。
     const float list_top = bounds.top + header_h;
     const float list_bottom = bounds.bottom - status_h;
+
+    // PerPane 模式：在窗格内画独立树区域。窗格宽度 <400px 时默认折叠，
+    // 但用户设置 force_per_pane_tree 优先（高分辨率大屏需求）。
+    float tree_width = 0.0f;
+    if (tree_mode == TreeMode::PerPane && data.state && data.state->tree_open) {
+        const bool narrow = Width(bounds) < 400.0f && !data.state->force_tree;
+        if (!narrow) {
+            tree_width = (std::max)(88.0f,
+                            (std::min)(150.0f, Width(bounds) - 120.0f - 16.0f));
+            const D2D1_RECT_F tree_area = {
+                bounds.left + 2, list_top,
+                bounds.left + 2 + tree_width, list_bottom};
+            brush_->SetColor(ToD2D(TokenColor(theme, Token::SurfaceRaised)));
+            target_->FillRectangle(tree_area, brush_);
+
+            // 示意树节点：此电脑 → 本地磁盘 → 当前目录。
+            const wchar_t* nodes[] = {L"▾ 此电脑", L"  ▾ 本地磁盘 (C:)", L"    ▸ Users", L"    ▸ Windows"};
+            for (std::size_t i = 0; i < 4; ++i) {
+                const float y = list_top + 4.0f + static_cast<float>(i) * 18.0f;
+                if (y + 18.0f > list_bottom) break;
+                DrawText(nodes[i],
+                         {tree_area.left + 4, y, tree_area.right - 2, y + 18},
+                         TokenColor(theme, Token::TextSecondary));
+            }
+            brush_->SetColor(ToD2D(TokenColor(theme, Token::BorderSubtle)));
+            target_->DrawRectangle(tree_area, brush_, 1.0f);
+        }
+    }
+
+    // 文件列表：只绘制可见行（虚拟化），树占据的宽度不计入列表。
+    const float list_left = bounds.left + 4 + tree_width;
     if (data.snapshot) {
         const float row_h = metrics.row_height;
         const std::size_t first_row = data.state ? data.state->scroll_position : 0;
@@ -214,7 +322,7 @@ void Renderer::DrawPane(const PaneRenderData& data,
         for (std::size_t i = first_row; i < last_row; ++i) {
             const auto& record = data.snapshot->records[i];
             const float y = list_top + static_cast<float>(i - first_row) * row_h;
-            const D2D1_RECT_F row = {bounds.left + 4, y, bounds.right - 4, y + row_h};
+            const D2D1_RECT_F row = {list_left, y, bounds.right - 4, y + row_h};
 
             const bool selected = data.state &&
                 data.state->selected_frns.find(record.frn) != data.state->selected_frns.end();
@@ -231,8 +339,8 @@ void Renderer::DrawPane(const PaneRenderData& data,
             // 图标未就绪：占位框。真实实现应由后台图标缓存填充，
             // 首版只画色块，不阻塞文字。
             const D2D1_RECT_F icon = {
-                bounds.left + 6, y + 2,
-                bounds.left + 6 + metrics.icon_size, y + 2 + metrics.icon_size};
+                list_left + 4, y + 2,
+                list_left + 4 + metrics.icon_size, y + 2 + metrics.icon_size};
             brush_->SetColor(ToD2D(record.is_directory
                                        ? TokenColor(theme, Token::AccentDefault)
                                        : TokenColor(theme, Token::BorderStrong)));
@@ -240,7 +348,7 @@ void Renderer::DrawPane(const PaneRenderData& data,
 
             const auto name = data.snapshot->name_of(record);
             DrawText(std::wstring(name),
-                     {bounds.left + 10 + metrics.icon_size, y,
+                     {list_left + 8 + metrics.icon_size, y,
                       bounds.right - 8, y + row_h},
                      TokenColor(theme, Token::TextPrimary));
         }

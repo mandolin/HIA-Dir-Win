@@ -24,6 +24,7 @@ struct AppState {
     hid::Workspace workspace;
     std::unordered_map<hid::PaneId, hid::PaneRenderData> render_data;
     hid::Renderer* renderer = nullptr;
+    hid::ThemeId theme = hid::ThemeId::Light;
 };
 
 AppState g_app;
@@ -41,23 +42,47 @@ bool LayoutFromKey(WPARAM key, hid::LayoutPreset& preset) {
     }
 }
 
+// 首版演示目录：每个窗格默认打开不同位置，验证窗格状态隔离。
+static const wchar_t* kDemoPaths[] = {
+    L"C:\\Project\\HIA-Dir\\dev",
+    L"C:\\Project\\HIA-Dir\\design",
+    L"C:\\Project\\HIA-Dir\\docs",
+    L"C:\\Project\\HIA-Dir\\tools",
+    L"C:\\Project\\HIA-Dir\\temp",
+    L"C:\\Windows\\System32",
+    L"C:\\Users\\admin\\Documents",
+    L"C:\\Users\\admin\\Downloads",
+};
+
 void ApplyPreset(hid::LayoutPreset preset) {
     g_app.workspace.layout = hid::LayoutTree::FromPreset(preset);
     g_app.workspace.reconcile_panes();
 
-    // 每个窗格枚举同一目录作为首版演示数据。
     // 快照由全局容器持有，指针在容器扩容后仍稳定（unique_ptr 管理堆对象）。
     static std::vector<std::unique_ptr<hid::DirectorySnapshot>> keeper;
     keeper.clear();
     g_app.render_data.clear();
 
+    std::size_t index = 0;
     for (const auto& pane : g_app.workspace.panes) {
+        auto* state = g_app.workspace.find_pane(pane.id);
+        const std::wstring path = kDemoPaths[index % (sizeof(kDemoPaths) / sizeof(kDemoPaths[0]))];
+        ++index;
+
+        // 更新窗格的活动标签，使路径栏显示真实目录。
+        if (state && !state->tabs.empty()) {
+            state->tabs[state->active_tab].path = path;
+            const auto slash = path.find_last_of(L"\\/");
+            state->tabs[state->active_tab].name =
+                slash == std::wstring::npos ? path : path.substr(slash + 1);
+        }
+
         auto snapshot = std::make_unique<hid::DirectorySnapshot>();
-        hid::EnumerateDirectory(L"C:\\Project\\HIA-Dir\\dev", *snapshot);
+        hid::EnumerateDirectory(path, *snapshot);
         keeper.push_back(std::move(snapshot));
 
         hid::PaneRenderData data;
-        data.state = g_app.workspace.find_pane(pane.id);
+        data.state = state;
         data.snapshot = keeper.back().get();
         g_app.render_data[pane.id] = data;
     }
@@ -93,6 +118,27 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                 InvalidateRect(hwnd, nullptr, TRUE);
                 return 0;
             }
+            // Ctrl+T：目录树三态循环（共用 / 每窗格独立 / 不用）。
+            if (wparam == 'T') {
+                const int next = (static_cast<int>(g_app.workspace.tree_mode) + 1) % 3;
+                g_app.workspace.tree_mode = static_cast<hid::TreeMode>(next);
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
+            // Ctrl+S：状态栏三态循环（仅全局 / 仅窗格 / 两者）。
+            if (wparam == 'S') {
+                const int next = (static_cast<int>(g_app.workspace.status_bar_mode) + 1) % 3;
+                g_app.workspace.status_bar_mode = static_cast<hid::StatusBarMode>(next);
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
+            // Ctrl+D：切换主题（浅色 / 深色 / 品牌）。
+            if (wparam == 'D') {
+                const int next = (static_cast<int>(g_app.theme) + 1) % 3;
+                g_app.theme = static_cast<hid::ThemeId>(next);
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
         }
         return 0;
     }
@@ -103,7 +149,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                 g_app.workspace.layout,
                 g_app.render_data,
                 g_app.workspace.focused_pane,
-                hid::ThemeId::Light,
+                g_app.theme,
                 g_app.workspace.tree_mode,
                 g_app.workspace.status_bar_mode);
         }
