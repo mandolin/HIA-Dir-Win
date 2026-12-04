@@ -24,6 +24,8 @@ C:\Project\HIA-Dir\prjs\HIA-Dir-Win\build\hia-dir.exe
 | `Ctrl+T` | 目录树模式循环：共用 → 每窗格独立 → 不用 |
 | `Ctrl+S` | 状态栏模式循环：仅全局 → 仅窗格 → 两者 |
 | `Ctrl+D` | 主题循环：浅色 → 深色 → 品牌青 |
+| `Ctrl+G` | 保存当前工作区布局到 `workspace.txt` |
+| `Ctrl+H` | 从 `workspace.txt` 恢复布局 |
 
 ## 界面元素
 
@@ -42,7 +44,7 @@ C:\Project\HIA-Dir\prjs\HIA-Dir-Win\build\hia-dir.exe
 3. 视图切换显示但尚未响应点击。
 4. 图标为占位框，无真实 Shell 图标。
 5. 文件操作（复制/移动/删除）尚未实现。
-6. 布局持久化尚未实现（切换布局不保存）。
+6. ~~布局持久化尚未实现~~ 已实现：`Ctrl+G` 保存到 `workspace.txt`，`Ctrl+H` 恢复（含焦点窗格）。
 7. 全局状态栏只画在窗口底部，信息待补。
 
 这些是 `W-hid-P4` 后续实现项，不是永久限制。

@@ -80,7 +80,7 @@ D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏�
 | 项 | 状态 |
 | --- | --- |
 | 鼠标交互与分隔条拖动 | 未实现 |
-| 布局持久化 UI | 序列化已实现，未接保存/恢复命令 |
+| 布局持久化 | 已实现：`Ctrl+G` 保存到 `workspace.txt`，`Ctrl+H` 恢复；待支持多命名工作区 |
 | 真实图标缓存 | 未实现，当前画占位框 |
 | 批量枚举口径 | 只计数 263 ms vs 完整快照 1.2 s，见私有仓 `dev/evidence/W-hid-P4-perf-baseline-v0.md` |
 | 全局状态栏内容 | 占位，信息分工见 `design/software/layout-model.md` |

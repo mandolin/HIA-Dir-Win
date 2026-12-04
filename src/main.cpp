@@ -16,6 +16,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <fstream>
 #include <unordered_map>
 
 namespace {
@@ -88,6 +89,61 @@ void ApplyPreset(hid::LayoutPreset preset) {
     }
 }
 
+// 布局持久化：写入/读取用户目录下的 JSON 文本文件（首版用序列化字符串）。
+void SaveWorkspace() {
+    const std::wstring text = L"tree=" + g_app.workspace.layout.serialize() +
+        L"\nfocus=" + std::to_wstring(g_app.workspace.focused_pane);
+    std::wofstream file(L"workspace.txt", std::ios::trunc);
+    file << text;
+}
+
+void LoadWorkspace() {
+    std::wifstream file(L"workspace.txt");
+    if (!file) return;
+
+    std::wstring tree_text;
+    std::wstring line;
+    while (std::getline(file, line)) {
+        if (line.rfind(L"tree=", 0) == 0) tree_text = line.substr(5);
+        if (line.rfind(L"focus=", 0) == 0) {
+            try {
+            g_app.workspace.focused_pane = static_cast<hid::PaneId>(std::stoul(line.substr(6)));
+        } catch (...) {
+            // 忽略损坏的焦点值，使用默认焦点。
+        }
+        }
+    }
+    if (tree_text.empty()) return;
+
+    auto restored = hid::LayoutTree::deserialize(tree_text);
+    if (!restored) return;
+    g_app.workspace.layout = std::move(*restored);
+    g_app.workspace.reconcile_panes();
+
+    // 重新装配每个窗格的快照（与 ApplyPreset 相同的流程，但不重建布局）。
+    static std::vector<std::unique_ptr<hid::DirectorySnapshot>> keeper;
+    keeper.clear();
+    g_app.render_data.clear();
+    std::size_t index = 0;
+    for (const auto& pane : g_app.workspace.panes) {
+        auto* state = g_app.workspace.find_pane(pane.id);
+        const std::wstring path = kDemoPaths[index++ % (sizeof(kDemoPaths) / sizeof(kDemoPaths[0]))];
+        if (state && !state->tabs.empty()) {
+            state->tabs[state->active_tab].path = path;
+            const auto slash = path.find_last_of(L"\\/");
+            state->tabs[state->active_tab].name =
+                slash == std::wstring::npos ? path : path.substr(slash + 1);
+        }
+        auto snapshot = std::make_unique<hid::DirectorySnapshot>();
+        hid::EnumerateDirectory(path, *snapshot);
+        keeper.push_back(std::move(snapshot));
+        hid::PaneRenderData data;
+        data.state = state;
+        data.snapshot = keeper.back().get();
+        g_app.render_data[pane.id] = data;
+    }
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
     case WM_CREATE: {
@@ -136,6 +192,14 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             if (wparam == 'D') {
                 const int next = (static_cast<int>(g_app.theme) + 1) % 3;
                 g_app.theme = static_cast<hid::ThemeId>(next);
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
+            // Ctrl+G：保存工作区布局（Grid）；Ctrl+H：恢复（History）。
+            // 避开 Ctrl+S（状态栏）、Ctrl+W（系统关闭窗口）、Ctrl+R（刷新）。
+            if (wparam == 'G') { SaveWorkspace(); return 0; }
+            if (wparam == 'H') {
+                LoadWorkspace();
                 InvalidateRect(hwnd, nullptr, TRUE);
                 return 0;
             }
