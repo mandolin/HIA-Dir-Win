@@ -37,6 +37,12 @@ int wmain(int argc, wchar_t** argv) {
         return 1;
     }
 
+    // D2D 内容是 GPU 合成的，PrintWindow 抓不到（会得到全黑）。
+    // 改为把窗口置前后从屏幕 DC 用 BitBlt 抓取实际呈现结果。
+    ShowWindow(ctx.found, SW_RESTORE);
+    SetForegroundWindow(ctx.found);
+    Sleep(300); // 等待窗口真正置前并完成一帧绘制
+
     RECT rect{};
     GetWindowRect(ctx.found, &rect);
     const int width = rect.right - rect.left;
@@ -47,8 +53,9 @@ int wmain(int argc, wchar_t** argv) {
     HBITMAP bitmap = CreateCompatibleBitmap(screen, width, height);
     HGDIOBJ old = SelectObject(memory, bitmap);
 
-    if (!PrintWindow(ctx.found, memory, 0)) {
-        fwprintf(stderr, L"PrintWindow failed: %lu\n", GetLastError());
+    if (!BitBlt(memory, 0, 0, width, height, screen,
+                rect.left, rect.top, SRCCOPY | CAPTUREBLT)) {
+        fwprintf(stderr, L"BitBlt failed: %lu\n", GetLastError());
         return 1;
     }
 
