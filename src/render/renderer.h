@@ -1,0 +1,80 @@
+// <lang>
+// <zh-CN>D2D 渲染器：把分割树、窗格、文件列表画到 HWND 渲染目标。
+// 只绘制可见内容（虚拟化），图标未就绪时画占位框。
+// 设计依据：design/software/layout-model.md、view-modes.md。</zh-CN>
+// <en>D2D renderer: draws the split tree, panes and visible file rows.
+// Design reference: design/software/layout-model.md, view-modes.md.</en>
+// </lang>
+#pragma once
+
+#include "layout_tree.h"
+#include "pane_state.h"
+#include "snapshot.h"
+#include "theme.h"
+
+#include <windows.h>
+#include <d2d1.h>
+#include <d2d1_3.h>
+#include <dwrite.h>
+
+#include <unordered_map>
+
+namespace hid {
+
+// 渲染所需的窗格数据：状态 + 快照。
+struct PaneRenderData {
+    PaneState* state = nullptr;
+    const DirectorySnapshot* snapshot = nullptr;
+};
+
+// D2D 渲染器。生命周期与窗口绑定。
+class Renderer {
+public:
+    explicit Renderer(HWND hwnd);
+    ~Renderer();
+
+    Renderer(const Renderer&) = delete;
+    Renderer& operator=(const Renderer&) = delete;
+
+    bool Initialize();
+    void Resize(std::uint32_t width, std::uint32_t height);
+
+    // 绘制一帧。
+    void Draw(const LayoutTree& layout,
+              const std::unordered_map<PaneId, PaneRenderData>& panes,
+              PaneId focused_pane,
+              ThemeId theme,
+              TreeMode tree_mode,
+              StatusBarMode status_mode);
+
+private:
+    HWND hwnd_ = nullptr;
+    ID2D1Factory* factory_ = nullptr;
+    ID2D1HwndRenderTarget* target_ = nullptr;
+    ID2D1DeviceContext* device_context_ = nullptr; // DrawText 在此接口上
+    IDWriteFactory* dwrite_ = nullptr;
+    IDWriteTextFormat* text_format_ = nullptr;
+    ID2D1SolidColorBrush* brush_ = nullptr;
+
+    std::uint32_t width_ = 0;
+    std::uint32_t height_ = 0;
+
+    void DrawNode(const LayoutNode* node,
+                  D2D1_RECT_F bounds,
+                  const std::unordered_map<PaneId, PaneRenderData>& panes,
+                  PaneId focused_pane,
+                  const Theme& theme,
+                  TreeMode tree_mode,
+                  StatusBarMode status_mode);
+
+    void DrawPane(const PaneRenderData& data,
+                  D2D1_RECT_F bounds,
+                  bool focused,
+                  const Theme& theme,
+                  TreeMode tree_mode,
+                  StatusBarMode status_mode);
+
+    void DrawText(const std::wstring& text, D2D1_RECT_F bounds, Color color);
+};
+
+} // namespace hid

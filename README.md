@@ -11,6 +11,10 @@ HIA-Dir 的 Windows 平台实现仓。目标是一个可自定义窗格数量（
 - `src/core/layout_tree.h/.cpp`：二叉分割树、1/2/3/4/8/16 预设、序列化往返、焦点路由。
 - `src/core/pane_state.h/.cpp`：窗格状态隔离与工作区对账。
 - `src/core/snapshot.h/.cpp`：批量目录枚举到扁平快照（含 FRN）。
+- `src/ui/theme.h/.cpp`：三层主题 token（primitive/semantic/component），内置浅色/深色/品牌青，加载时对比度校验。
+- `src/render/renderer.h/.cpp`：D2D 渲染器，递归绘制分割树、窗格头部与可见文件行（行级虚拟化）。
+
+应用骨架：默认 4 窗格，Ctrl+1/2/4/8/6 切换 1/2/4/8/16 预设，Ctrl+Tab 循环焦点。
 
 ## 构建与验证
 

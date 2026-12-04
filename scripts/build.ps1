@@ -31,11 +31,16 @@ function Invoke-Cl($sources, $exeName, $extraLibs) {
     # 多源文件时 /Fo 必须是目录（以反斜杠结尾），不能是单个目标文件。
     $objDir = $out.TrimEnd('\') + '\'
     $args = @('/nologo', '/utf-8', '/std:c++20', '/EHsc', '/W4', '/O2',
-              "/I$src\core", "/I$src\ui", "/Fo$objDir", "/Fe:$exe") + $sources + @('/link') + $extraLibs
-    # cl 的标准输出必须显式丢弃，否则会被 PowerShell 当作函数返回值，
-    # 污染 $exe 变量。
-    & cl @args | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "build failed: $exeName" }
+              "/I$src\core", "/I$src\ui", "/I$src\render", "/Fo$objDir", "/Fe:$exe") + $sources + @('/link') + $extraLibs
+    # cl 的输出重定向到日志文件：既不污染 PowerShell 函数返回值，
+    # 也保留编译诊断供排查。
+    $log = Join-Path $out ($exeName + '.log')
+    & cl @args > $log 2>&1
+    $code = $LASTEXITCODE
+    if ($code -ne 0) {
+        Get-Content -LiteralPath $log | Select-Object -First 20 | Out-String | Write-Output
+        throw "build failed: $exeName (exit $code)"
+    }
     return $exe
 }
 
@@ -62,6 +67,11 @@ if ($TestOnly) {
 
 Write-Output '=== application ==='
 $appExe = Invoke-Cl @(
-    (Join-Path $src 'main.cpp')
+    (Join-Path $src 'main.cpp'),
+    (Join-Path $src 'core\layout_tree.cpp'),
+    (Join-Path $src 'core\pane_state.cpp'),
+    (Join-Path $src 'core\snapshot.cpp'),
+    (Join-Path $src 'ui\theme.cpp'),
+    (Join-Path $src 'render\renderer.cpp')
 ) 'hia-dir.exe' @('user32.lib', 'gdi32.lib', 'd2d1.lib', 'dwrite.lib', 'dxguid.lib', 'shell32.lib', 'ole32.lib')
 Write-Output "built=$appExe"
