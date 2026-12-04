@@ -1,0 +1,57 @@
+// <lang>
+// <zh-CN>目录快照：一次批量枚举的完整结果，扁平记录 + 字符串池。
+// 视图只操作索引，不反复分配对象。批量 API 依据 ADR-0004：
+// GetFileInformationByHandleEx(FileFullDirectoryInfo)。
+// 设计依据：design/software/layout-model.md §4、view-modes.md §5。</zh-CN>
+// <en>Directory snapshot: batched enumeration into flat records plus a
+// string pool. Views operate on indexes, not allocated objects.
+// Design reference: ADR-0004, design/software/view-modes.md §5.</en>
+// </lang>
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace hid {
+
+// 扁平文件记录，固定大小，便于批量存储。
+struct FileRecord {
+    std::uint64_t frn = 0;           // 文件引用号，作为稳定标识
+    std::uint64_t size = 0;
+    std::uint64_t last_write = 0;    // FILETIME
+    std::uint32_t attributes = 0;
+    std::uint32_t name_offset = 0;   // 相对字符串池的字节偏移
+    std::uint32_t name_length = 0;   // UTF-16 字符数
+    bool is_directory = false;
+};
+
+// 目录快照：一次枚举的结果。
+struct DirectorySnapshot {
+    std::wstring path;
+    std::vector<FileRecord> records;
+    std::vector<wchar_t> string_pool;
+    std::uint64_t usn = 0;              // 枚举完成时的 USN 游标
+    std::uint64_t enumerate_ms = 0;     // 枚举耗时（性能记录）
+
+    // 取文件名（不分配，返回指向字符串池的视图）。
+    std::wstring_view name_of(const FileRecord& record) const noexcept {
+        if (record.name_offset >= string_pool.size()) return {};
+        return {string_pool.data() + record.name_offset, record.name_length};
+    }
+
+    void clear() noexcept {
+        path.clear();
+        records.clear();
+        string_pool.clear();
+        usn = 0;
+        enumerate_ms = 0;
+    }
+};
+
+// 同步枚举目录到快照（调用方负责放到后台线程）。
+// 返回 false 表示打开目录失败（权限/路径不存在）。
+bool EnumerateDirectory(const std::wstring& path, DirectorySnapshot& out);
+
+} // namespace hid

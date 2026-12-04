@@ -4,7 +4,27 @@ HIA-Dir 的 Windows 平台实现仓。目标是一个可自定义窗格数量（
 
 ## 状态
 
-未实现。当前只建立仓库骨架；技术栈经调研与 ADR 后确定。
+`W-hid-P4` 进行中。技术栈已定案：C++20 + Win32 + D2D/DirectWrite 自绘，不引入 Qt。
+
+已实现的核心模块（纯逻辑，可独立验证）：
+
+- `src/core/layout_tree.h/.cpp`：二叉分割树、1/2/3/4/8/16 预设、序列化往返、焦点路由。
+- `src/core/pane_state.h/.cpp`：窗格状态隔离与工作区对账。
+- `src/core/snapshot.h/.cpp`：批量目录枚举到扁平快照（含 FRN）。
+
+## 构建与验证
+
+```powershell
+.\scripts\build.ps1 -TestOnly   # 仅构建并运行核心单测
+.\scripts\build.ps1             # 同时构建应用
+```
+
+构建直接使用 MSVC (`cl`)，不依赖 cmake。单测覆盖布局预设、序列化、焦点路由、状态对账与批量枚举。
+
+性能实测见私有 WorkZone 的 `dev/evidence/W-hid-P4-perf-baseline-v0.md`。
+
+设计基线入口：私有 WorkZone 的 `design/README.md`。
+
 
 - 私有 WorkZone 与规划材料：仓库外层的 `c:/Project/HIA-Dir/`（GitHub 私有仓 `HIA-Dir`）。
 - 本仓只承载 Windows 平台的源码、公开文档、测试与发布材料。
