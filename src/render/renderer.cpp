@@ -7,6 +7,8 @@
 // </lang>
 #include "renderer.h"
 
+#include "search.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -339,16 +341,34 @@ void Renderer::DrawPane(const PaneRenderData& data,
     // 文件列表：只绘制可见行（虚拟化），树占据的宽度不计入列表。
     const float list_left = bounds.left + 4 + tree_width;
     if (data.snapshot) {
+        // 即时过滤：仅在 filter_text 或快照变化时重算索引，其余帧复用。
+        // 100 万文件全量过滤实测 212 ms，不能每帧做。
+        const std::wstring filter_text = data.state ? data.state->filter_text : L"";
+        const bool filtering = !filter_text.empty();
+        const PaneId cache_key = data.state ? data.state->id : 0;
+        auto& cache = filter_cache_[cache_key];
+        if (filtering &&
+            (cache.text != filter_text || cache.snapshot != data.snapshot)) {
+            SearchQuery filter_query;
+            filter_query.text = filter_text;
+            filter_query.mode = MatchMode::Substring;
+            cache.indices = FilterSnapshot(*data.snapshot, filter_query);
+            cache.text = filter_text;
+            cache.snapshot = data.snapshot;
+        }
+        const std::size_t row_total = filtering
+            ? cache.indices.size() : data.snapshot->records.size();
+
         const float list_row_h = metrics.row_height;
         const std::size_t first_row = data.state ? data.state->scroll_position : 0;
         // 用括号包裹 std::max/min，避开 Windows 头文件中同名的宏。
         const std::size_t visible_rows =
             static_cast<std::size_t>((std::max)(0.0f, (list_bottom - list_top) / list_row_h)) + 1;
-        const std::size_t last_row = (std::min)(data.snapshot->records.size(),
-                                                first_row + visible_rows);
+        const std::size_t last_row = (std::min)(row_total, first_row + visible_rows);
 
         for (std::size_t i = first_row; i < last_row; ++i) {
-            const auto& record = data.snapshot->records[i];
+            const std::size_t record_index = filtering ? cache.indices[i] : i;
+            const auto& record = data.snapshot->records[record_index];
             const float y = list_top + static_cast<float>(i - first_row) * list_row_h;
             const D2D1_RECT_F row = {list_left, y, bounds.right - 4, y + list_row_h};
 

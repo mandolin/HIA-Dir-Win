@@ -83,6 +83,22 @@ scripts/
 
 性能实测见私有 WorkZone `dev/evidence/W-hid-P5-performance.md`。
 
+## 检索与比较
+
+`src/core/search.cpp`：
+
+- 名称匹配用 `CompareStringOrdinal`，与 NTFS 大小写等价语义一致；不做 Unicode 规范化（ADR-0006）。
+- `FilterSnapshot` 只产出索引数组，不改快照。
+- `RecursiveSearch` 用显式栈避免深层目录栈溢出；写入 `SearchState`，由后台线程执行。
+
+`src/core/compare.cpp`：两个快照先按大小写不敏感名称排序，再归并遍历，输出仅左/仅右/不同/相同四类。
+
+**性能要点**：`Renderer` 对过滤结果按 `(PaneId, filter_text, snapshot指针)` 缓存。100 万文件全量过滤 212 ms，每帧重算会卡 UI；缓存命中后接近 0。
+
+`EnumerateDirectory` 已排除 `.` 与 `..`——它们是目录项而非真实文件，不应进入过滤、比较或选中。
+
+性能实测见私有 WorkZone `dev/evidence/W-hid-P6-performance.md`。
+
 ## 视觉验证
 
 D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏幕 DC + BitBlt 抓取：

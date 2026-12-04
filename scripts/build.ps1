@@ -80,6 +80,16 @@ $hitExe = Invoke-Cl @(
 & $hitExe
 if ($LASTEXITCODE -ne 0) { throw 'hit test failed' }
 
+Write-Output '=== search and compare tests ==='
+$searchExe = Invoke-Cl @(
+    (Join-Path $src 'core\snapshot.cpp'),
+    (Join-Path $src 'core\search.cpp'),
+    (Join-Path $src 'core\compare.cpp'),
+    (Join-Path $tests 'search_compare_test.cpp')
+) 'search_compare_test.exe' @()
+& $searchExe
+if ($LASTEXITCODE -ne 0) { throw 'search and compare tests failed' }
+
 $perfExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),
     (Join-Path $tests 'enum_perf.cpp')
@@ -91,6 +101,14 @@ $copyPerfExe = Invoke-Cl @(
     (Join-Path $tests 'copy_perf.cpp')
 ) 'copy_perf.exe' @('shell32.lib', 'ole32.lib')
 Write-Output "copy_perf_tool=$copyPerfExe"
+
+$searchPerfExe = Invoke-Cl @(
+    (Join-Path $src 'core\snapshot.cpp'),
+    (Join-Path $src 'core\search.cpp'),
+    (Join-Path $src 'core\compare.cpp'),
+    (Join-Path $tests 'search_perf.cpp')
+) 'search_perf.exe' @()
+Write-Output "search_perf_tool=$searchPerfExe"
 
 if ($TestOnly) {
     Write-Output 'test-only done'
@@ -105,6 +123,8 @@ $appExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),
     (Join-Path $src 'core\file_operations.cpp'),
     (Join-Path $src 'core\operation_queue.cpp'),
+    (Join-Path $src 'core\search.cpp'),
+    (Join-Path $src 'core\compare.cpp'),
     (Join-Path $src 'ui\theme.cpp'),
     (Join-Path $src 'ui\hit_test.cpp'),
     (Join-Path $src 'render\renderer.cpp')

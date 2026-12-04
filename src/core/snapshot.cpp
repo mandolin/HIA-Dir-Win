@@ -76,7 +76,12 @@ bool EnumerateDirectory(const std::wstring& path, DirectorySnapshot& out) {
                 record.name_length = static_cast<std::uint32_t>(char_count);
             }
 
-            out.records.push_back(record);
+            // 排除 . 与 ..：它们不是真实文件项，过滤和比较都不应计入。
+            const bool dot_entry = record.name_length == 1 &&
+                info->FileName[0] == L'.';
+            const bool dotdot_entry = record.name_length == 2 &&
+                info->FileName[0] == L'.' && info->FileName[1] == L'.';
+            if (!dot_entry && !dotdot_entry) out.records.push_back(record);
 
             if (info->NextEntryOffset == 0) break;
             info = reinterpret_cast<const FILE_ID_BOTH_DIR_INFO*>(

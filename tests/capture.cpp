@@ -42,18 +42,40 @@ int wmain(int argc, wchar_t** argv) {
     // 改为把窗口置前后从屏幕 DC 用 BitBlt 抓取实际呈现结果。
     ShowWindow(ctx.found, SW_RESTORE);
     SetForegroundWindow(ctx.found);
-    Sleep(300); // 等待窗口真正置前并完成一帧绘制
+    SetActiveWindow(ctx.found);
+    SetFocus(ctx.found);
+    Sleep(500);
+    wprintf(L"foreground_matches=%d\n", GetForegroundWindow() == ctx.found); // 等待窗口真正置前并完成一帧绘制
 
-    // 可选参数：截图前发送的 Ctrl+键组合（如 "ts" = Ctrl+T + Ctrl+S）。
-    // 用于验证树三态与状态栏三态的渲染。
+    // 可选参数：截图前发送的按键。大写字母 = Ctrl+键（如 "T" = Ctrl+T），
+    // 小写字母 = 普通字符输入（如 "Fmd" = Ctrl+F 后输入 "md"）。
+    // 用于验证三态切换、筛选输入等 UI 状态。
     if (argc >= 4) {
         for (const wchar_t* key = argv[3]; *key; ++key) {
-            const WORD vk = static_cast<WORD>(std::towupper(*key));
-            keybd_event(VK_CONTROL, 0, 0, 0);
-            keybd_event(vk, 0, 0, 0);
-            keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
-            keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
-            Sleep(200);
+            const wchar_t ch = *key;
+            if (ch == L'~') {
+                // 下一个大写字母按 Ctrl+Shift+键。
+                ++key;
+                if (!*key) break;
+                keybd_event(VK_CONTROL, 0, 0, 0);
+                keybd_event(VK_SHIFT, 0, 0, 0);
+                keybd_event(static_cast<WORD>(*key), 0, 0, 0);
+                keybd_event(static_cast<WORD>(*key), 0, KEYEVENTF_KEYUP, 0);
+                keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+                keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+            } else if (ch >= L'A' && ch <= L'Z') {
+                keybd_event(VK_CONTROL, 0, 0, 0);
+                keybd_event(static_cast<WORD>(ch), 0, 0, 0);
+                keybd_event(static_cast<WORD>(ch), 0, KEYEVENTF_KEYUP, 0);
+                keybd_event(VK_CONTROL, 0, KEYEVENTF_KEYUP, 0);
+            } else if (ch >= L'a' && ch <= L'z') {
+                // 文本输入直接投递 WM_CHAR，避免键盘焦点不在目标窗口。
+                PostMessage(ctx.found, WM_CHAR, static_cast<WPARAM>(ch), 0);
+            } else if (ch == L'|') {
+                PostMessage(ctx.found, WM_KEYDOWN, VK_ESCAPE, 0);
+                PostMessage(ctx.found, WM_KEYUP, VK_ESCAPE, 0);
+            }
+            Sleep(120);
         }
         Sleep(300);
     }

@@ -9,8 +9,10 @@
 // </lang>
 #include "file_operations.h"
 #include "hit_test.h"
+#include "compare.h"
 #include "layout_tree.h"
 #include "operation_queue.h"
+#include "search.h"
 #include "pane_state.h"
 #include "renderer.h"
 #include "snapshot.h"
@@ -20,6 +22,7 @@
 
 #include <cstdio>
 #include <fstream>
+#include <thread>
 #include <unordered_map>
 
 namespace {
@@ -44,6 +47,12 @@ struct AppState {
     std::size_t hovered_splitter = static_cast<std::size_t>(-1);
     hid::SplitDirection hovered_direction = hid::SplitDirection::Horizontal;
     hid::SplitDirection dragging_direction = hid::SplitDirection::Horizontal;
+
+    // 正在输入筛选文字的窗格（kInvalidPane 表示未输入）。
+    hid::PaneId filter_target = hid::kInvalidPane;
+    bool result_mode = false;  // 当前显示搜索/比较结果，Esc 恢复
+    // 进入结果模式前保存的原快照指针，Esc 时恢复。
+    std::unordered_map<hid::PaneId, hid::DirectorySnapshot*> saved_snapshots;
 
     // 剪贴板（首版只保存 FRN + 源路径，进程内有效）。
     hid::OperationKind clipboard_kind = hid::OperationKind::Copy;
@@ -214,6 +223,122 @@ void SubmitFileOperation(hid::OperationKind kind) {
     if (!items.empty()) g_app.operations.Submit(kind, std::move(items));
 }
 
+// 结果快照的生命周期持有者（切换结果时清空）。
+static std::vector<std::unique_ptr<hid::DirectorySnapshot>> g_result_keeper;
+
+// 后台递归搜索完成标志与结果（UI 线程在 WM_TIMER 中消费）。
+static std::atomic<bool> g_search_done{false};
+static std::vector<hid::SearchHit> g_search_hits;
+
+// 从 SearchHit 列表构造一个可显示的快照。
+hid::DirectorySnapshot MakeResultSnapshot(const std::vector<hid::SearchHit>& hits) {
+    hid::DirectorySnapshot snapshot;
+    snapshot.path = L"<搜索结果>";
+    snapshot.records.reserve(hits.size());
+    for (const auto& hit : hits) {
+        hid::FileRecord record{};
+        record.frn = hit.frn;
+        record.size = hit.size;
+        record.last_write = hit.last_write;
+        record.is_directory = hit.is_directory;
+        const auto old = snapshot.string_pool.size();
+        snapshot.string_pool.resize(old + hit.name.size());
+        std::copy(hit.name.begin(), hit.name.end(), snapshot.string_pool.begin() + old);
+        record.name_offset = static_cast<std::uint32_t>(old);
+        record.name_length = static_cast<std::uint32_t>(hit.name.size());
+        snapshot.records.push_back(record);
+    }
+    return snapshot;
+}
+
+// 进入结果模式：保存原快照，替换焦点窗格的显示内容。
+void EnterResultMode(hid::DirectorySnapshot&& result) {
+    const auto pane = g_app.workspace.focused_pane;
+    const auto it = g_app.render_data.find(pane);
+    if (it == g_app.render_data.end()) return;
+
+    if (!g_app.result_mode) {
+        g_app.saved_snapshots.clear();
+        g_app.saved_snapshots[pane] = it->second.snapshot;
+        g_app.result_mode = true;
+    }
+    g_result_keeper.push_back(
+        std::make_unique<hid::DirectorySnapshot>(std::move(result)));
+    it->second.snapshot = g_result_keeper.back().get();
+}
+
+// Ctrl+Shift+F：后台递归搜索，完成后在焦点窗格显示结果。
+void StartRecursiveSearch() {
+    const auto pane = g_app.workspace.focused_pane;
+    const auto it = g_app.render_data.find(pane);
+    if (it == g_app.render_data.end() || !it->second.snapshot) return;
+    const std::wstring root = it->second.snapshot->path;
+
+    auto state = std::make_shared<hid::SearchState>();
+    state->query.text = L"";  // 空模式匹配所有名称（列出全部，供过滤）
+    state->query.mode = hid::MatchMode::Substring;
+
+    g_search_done.store(false);
+    g_search_hits.clear();
+
+    std::thread([state, root]() {
+        hid::RecursiveSearch(root, *state);
+        // 只写全局结果，UI 线程在 WM_TIMER 里读取，避免跨线程碰 UI 状态。
+        g_search_hits = state->hits;
+        g_search_done.store(true);
+    }).detach();
+}
+
+// Ctrl+Shift+C：比较焦点窗格与另一个窗格。
+void StartCompare() {
+    const auto pane = g_app.workspace.focused_pane;
+    const auto it = g_app.render_data.find(pane);
+    if (it == g_app.render_data.end() || !it->second.snapshot) return;
+
+    // 取另一个窗格作为比较对象。
+    hid::DirectorySnapshot* other = nullptr;
+    for (const auto& [id, data] : g_app.render_data) {
+        if (id != pane && data.snapshot) { other = data.snapshot; break; }
+    }
+    if (!other) return;
+
+    auto report = hid::CompareSnapshots(*it->second.snapshot, *other,
+                                        hid::CompareField::SizeAndTime);
+    // 把比较结果转成快照：名称 + 结果标记放入 size 字段的低位用于显示。
+    hid::DirectorySnapshot result;
+    result.path = L"<比较结果>";
+    for (const auto& row : report.rows) {
+        hid::FileRecord record{};
+        record.frn = row.left_frn ? row.left_frn : row.right_frn;
+        record.is_directory = false;
+        const std::wstring label = row.name + L"  [" + hid::ResultText(row.result) + L"]";
+        const auto old = result.string_pool.size();
+        result.string_pool.resize(old + label.size());
+        std::copy(label.begin(), label.end(), result.string_pool.begin() + old);
+        record.name_offset = static_cast<std::uint32_t>(old);
+        record.name_length = static_cast<std::uint32_t>(label.size());
+        result.records.push_back(record);
+    }
+    EnterResultMode(std::move(result));
+}
+
+// Esc：退出筛选或结果模式，恢复原目录。
+void ExitFilterOrResult() {
+    if (g_app.filter_target != hid::kInvalidPane) {
+        auto* state = g_app.workspace.find_pane(g_app.filter_target);
+        if (state) state->filter_text.clear();
+        g_app.filter_target = hid::kInvalidPane;
+    }
+    if (g_app.result_mode) {
+        for (const auto& [pane, snapshot] : g_app.saved_snapshots) {
+            const auto it = g_app.render_data.find(pane);
+            if (it != g_app.render_data.end() && snapshot) it->second.snapshot = snapshot;
+        }
+        g_app.saved_snapshots.clear();
+        g_app.result_mode = false;
+    }
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
     case WM_CREATE: {
@@ -267,6 +392,20 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                 InvalidateRect(hwnd, nullptr, TRUE);
                 return 0;
             }
+            // Ctrl+F：聚焦筛选框，进入即时过滤输入模式。
+            if (wparam == 'F') {
+                if (GetKeyState(VK_SHIFT) & 0x8000) {
+                    StartRecursiveSearch();   // Ctrl+Shift+F
+                } else {
+                    g_app.filter_target = g_app.workspace.focused_pane;
+                }
+                return 0;
+            }
+            if (wparam == 'C' && (GetKeyState(VK_SHIFT) & 0x8000)) {
+                StartCompare();               // Ctrl+Shift+C
+                InvalidateRect(hwnd, nullptr, TRUE);
+                return 0;
+            }
             // Ctrl+G：保存工作区布局（Grid）；Ctrl+H：恢复（History）。
             // 避开 Ctrl+S（状态栏）、Ctrl+W（系统关闭窗口）、Ctrl+R（刷新）。
             if (wparam == 'G') { SaveWorkspace(); return 0; }
@@ -308,11 +447,34 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             return 0;
         }
 
-        // 非 Ctrl：Delete 删除到回收站，F2 重命名（首版单文件）。
+        // 非 Ctrl：Delete 删除到回收站；Esc 退出筛选/结果模式。
         if (wparam == VK_DELETE) {
             SubmitFileOperation(hid::OperationKind::Delete);
             return 0;
         }
+        if (wparam == VK_ESCAPE) {
+            ExitFilterOrResult();
+            InvalidateRect(hwnd, nullptr, TRUE);
+            return 0;
+        }
+        return 0;
+    }
+
+    case WM_CHAR: {
+        if (g_app.filter_target == hid::kInvalidPane) return 0;
+        auto* state = g_app.workspace.find_pane(g_app.filter_target);
+        if (!state) return 0;
+
+        if (wparam == VK_BACK) {
+            if (!state->filter_text.empty()) state->filter_text.pop_back();
+        } else if (wparam == VK_RETURN) {
+            g_app.filter_target = hid::kInvalidPane;  // Enter 确认并退出输入
+        } else if (wparam == VK_ESCAPE) {
+            ExitFilterOrResult();
+        } else if (wparam >= 0x20 && wparam < 0x7F) {
+            state->filter_text.push_back(static_cast<wchar_t>(wparam));
+        }
+        InvalidateRect(hwnd, nullptr, TRUE);
         return 0;
     }
 
@@ -491,6 +653,16 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     }
 
     case WM_TIMER: {
+        // 后台递归搜索完成：在 UI 线程切换为结果视图。
+        if (g_search_done.load()) {
+            g_search_done.store(false);
+            if (!g_search_hits.empty()) {
+                EnterResultMode(MakeResultSnapshot(g_search_hits));
+            }
+            g_search_hits.clear();
+            InvalidateRect(hwnd, nullptr, TRUE);
+        }
+
         hid::OperationStatus status;
         if (g_app.operations.Poll(status)) {
             // 操作完成：源窗格与目标窗格都刷新（契约 §6）。
