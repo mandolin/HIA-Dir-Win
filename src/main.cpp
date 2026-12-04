@@ -34,6 +34,11 @@ struct AppState {
     // 鼠标拖动分隔条状态。
     bool dragging_splitter = false;
     std::size_t dragging_split_index = 0;
+    // 命中时的分割区局部几何；拖动比例必须按它计算，不能用窗口全局坐标。
+    float drag_left = 0;
+    float drag_top = 0;
+    float drag_width = 1;
+    float drag_height = 1;
 
     // 剪贴板（首版只保存 FRN + 源路径，进程内有效）。
     hid::OperationKind clipboard_kind = hid::OperationKind::Copy;
@@ -109,9 +114,9 @@ void SaveWorkspace() {
     file << text;
 }
 
-void LoadWorkspace() {
+bool LoadWorkspace() {
     std::wifstream file(L"workspace.txt");
-    if (!file) return;
+    if (!file) return false;
 
     std::wstring tree_text;
     std::wstring line;
@@ -119,16 +124,17 @@ void LoadWorkspace() {
         if (line.rfind(L"tree=", 0) == 0) tree_text = line.substr(5);
         if (line.rfind(L"focus=", 0) == 0) {
             try {
-            g_app.workspace.focused_pane = static_cast<hid::PaneId>(std::stoul(line.substr(6)));
-        } catch (...) {
-            // 忽略损坏的焦点值，使用默认焦点。
-        }
+                g_app.workspace.focused_pane =
+                    static_cast<hid::PaneId>(std::stoul(line.substr(6)));
+            } catch (...) {
+                // 忽略损坏的焦点值，使用默认焦点。
+            }
         }
     }
-    if (tree_text.empty()) return;
+    if (tree_text.empty()) return false;
 
     auto restored = hid::LayoutTree::deserialize(tree_text);
-    if (!restored) return;
+    if (!restored) return false;
     g_app.workspace.layout = std::move(*restored);
     g_app.workspace.reconcile_panes();
 
@@ -154,6 +160,7 @@ void LoadWorkspace() {
         data.snapshot = keeper.back().get();
         g_app.render_data[pane.id] = data;
     }
+    return true;
 }
 
 // 从窗格的选中项构建操作项列表。目标为焦点窗格当前目录。
@@ -211,7 +218,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             g_app.renderer = nullptr;
             return -1;
         }
-        ApplyPreset(hid::LayoutPreset::FourGrid);
+        // 启动时自动恢复上次保存的布局；没有存档才用 4 格默认。
+        // 这样 Ctrl+G 保存的布局在重启后仍然生效。
+        if (!LoadWorkspace()) ApplyPreset(hid::LayoutPreset::FourGrid);
         return 0;
     }
 
@@ -326,6 +335,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         if (hit.kind == hid::HitKind::Splitter) {
             g_app.dragging_splitter = true;
             g_app.dragging_split_index = hit.splitter_index;
+            g_app.drag_left = hit.splitter_left;
+            g_app.drag_top = hit.splitter_top;
+            g_app.drag_width = (std::max)(1.0f, hit.splitter_width);
+            g_app.drag_height = (std::max)(1.0f, hit.splitter_height);
             SetCapture(hwnd);
             return 0;
         }
@@ -372,15 +385,15 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
         if (!g_app.dragging_splitter) return 0;
         const int x = LOWORD(lparam);
         const int y = HIWORD(lparam);
-        RECT client{};
-        GetClientRect(hwnd, &client);
-        // 按拖动方向计算新比例。Split 的 direction 需查询树；首版按根方向近似。
+        // 用命中时保存的分割区局部几何计算比例，而不是窗口全局坐标。
+        // 例如 4 窗格下排的分割条位于窗口下半部，用 y/client.bottom 会
+        // 把 400–800 的范围映射成 0.5–1.0，导致拖下面改上面。
         const auto splits = const_cast<hid::LayoutTree&>(g_app.workspace.layout).split_nodes();
         if (g_app.dragging_split_index < splits.size()) {
             const auto* node = splits[g_app.dragging_split_index];
             const float ratio = node->direction == hid::SplitDirection::Horizontal
-                ? static_cast<float>(x) / static_cast<float>(client.right)
-                : static_cast<float>(y) / static_cast<float>(client.bottom);
+                ? (static_cast<float>(x) - g_app.drag_left) / g_app.drag_width
+                : (static_cast<float>(y) - g_app.drag_top) / g_app.drag_height;
             g_app.workspace.layout.set_ratio_at(g_app.dragging_split_index, ratio);
             InvalidateRect(hwnd, nullptr, TRUE);
         }

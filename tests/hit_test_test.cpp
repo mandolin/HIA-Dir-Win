@@ -40,15 +40,31 @@ int main() {
                   row_height, header_height, tab_height);
     check(hit.kind == HitKind::FileRow, "bottom-left pane row");
 
-    // 垂直分隔条（x = 600±1）。
-    hit = HitTest(four, 600, 300, w, h, row_count,
-                  row_height, header_height, tab_height);
-    check(hit.kind == HitKind::Splitter, "vertical splitter hit");
+    // 4 窗格结构：根 V:5000，children[0]=上排 H，children[1]=下排 H。
+    // split_nodes 顺序：0=根V，1=上排H，2=下排H。
+    // 回归：拖下排分割条曾错误映射到 index 1（上排），必须区分。
+    const auto splits = const_cast<LayoutTree&>(four).split_nodes();
+    check(splits.size() == 3, "four-grid has 3 split nodes");
 
-    // 水平分隔条（y = 400±1）。
+    // 上排两个窗格之间的垂直分隔条（x=600, y=200）→ index 1。
+    hit = HitTest(four, 600, 200, w, h, row_count,
+                  row_height, header_height, tab_height);
+    check(hit.kind == HitKind::Splitter, "top-row vertical splitter hit");
+    check(hit.splitter_index == 1, "top-row splitter maps to upper H split");
+    check(hit.splitter_top < 200.0f, "top-row splitter bounds in upper half");
+
+    // 下排两个窗格之间的垂直分隔条（x=600, y=600）→ index 2。
+    hit = HitTest(four, 600, 600, w, h, row_count,
+                  row_height, header_height, tab_height);
+    check(hit.kind == HitKind::Splitter, "bottom-row vertical splitter hit");
+    check(hit.splitter_index == 2, "bottom-row splitter maps to lower H split");
+    check(hit.splitter_top >= 400.0f, "bottom-row splitter bounds in lower half");
+
+    // 根的水平分隔条（y=400）→ index 0。
     hit = HitTest(four, 300, 400, w, h, row_count,
                   row_height, header_height, tab_height);
-    check(hit.kind == HitKind::Splitter, "horizontal splitter hit");
+    check(hit.kind == HitKind::Splitter, "root horizontal splitter hit");
+    check(hit.splitter_index == 0, "root splitter maps to index 0");
 
     // 头部区域不算文件行。
     hit = HitTest(four, 100, 10, w, h, row_count,

@@ -25,6 +25,13 @@ struct HitResult {
     PaneId pane_id = 0;
     std::size_t row_index = 0;      // FileRow 时有效
     std::size_t splitter_index = 0; // Splitter 时有效
+
+    // 命中 Splitter 时，该 Split 节点的实际绘制区域。
+    // 拖动比例必须按这个局部区域计算，用窗口全局坐标会错位。
+    float splitter_left = 0;
+    float splitter_top = 0;
+    float splitter_width = 0;
+    float splitter_height = 0;
 };
 
 // 对给定布局树与坐标做命中测试。width/height 为窗格区域客户区尺寸。

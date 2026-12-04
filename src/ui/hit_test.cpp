@@ -17,6 +17,14 @@ bool Contains(const RectF& r, float x, float y) noexcept {
     return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
 }
 
+// 统计子树中的 Split 节点数。走右/下分支前必须把左/上分支的数量
+// 计入计数器，否则 split index 会与 LayoutTree::split_nodes() 的顺序错位。
+std::size_t count_splits(const LayoutNode* node) noexcept {
+    if (!node || node->is_pane()) return 0;
+    return 1 + count_splits(node->children[0].get()) +
+               count_splits(node->children[1].get());
+}
+
 HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
                   std::size_t row_count, float row_height,
                   float header_height, float tab_height,
@@ -50,6 +58,10 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
         if (x >= split_x && x <= split_x + kSplitter && y >= bounds.top && y < bounds.bottom) {
             result.kind = HitKind::Splitter;
             result.splitter_index = this_split;
+            result.splitter_left = bounds.left;
+            result.splitter_top = bounds.top;
+            result.splitter_width = Width(bounds);
+            result.splitter_height = Height(bounds);
             return result;
         }
         if (x < split_x) {
@@ -58,6 +70,9 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
                            x, y, row_count, row_height, header_height, tab_height,
                            splitter_counter);
         }
+        // 走右子树前，把左子树中的 Split 数量计入，保持与
+        // LayoutTree::split_nodes() 的深度优先顺序一致。
+        splitter_counter += count_splits(node->children[0].get());
         return HitNode(node->children[1].get(),
                        {split_x + kSplitter, bounds.top, bounds.right, bounds.bottom},
                        x, y, row_count, row_height, header_height, tab_height,
@@ -68,6 +83,10 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
     if (y >= split_y && y <= split_y + kSplitter && x >= bounds.left && x < bounds.right) {
         result.kind = HitKind::Splitter;
         result.splitter_index = this_split;
+        result.splitter_left = bounds.left;
+        result.splitter_top = bounds.top;
+        result.splitter_width = Width(bounds);
+        result.splitter_height = Height(bounds);
         return result;
     }
     if (y < split_y) {
@@ -76,6 +95,7 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
                        x, y, row_count, row_height, header_height, tab_height,
                        splitter_counter);
     }
+    splitter_counter += count_splits(node->children[0].get());
     return HitNode(node->children[1].get(),
                    {bounds.left, split_y + kSplitter, bounds.right, bounds.bottom},
                    x, y, row_count, row_height, header_height, tab_height,
