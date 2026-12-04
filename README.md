@@ -45,7 +45,13 @@ HIA-Dir 的 Windows 平台实现仓。目标是一个可自定义窗格数量（
 
 默认四窗格可独立导航；可切换为 8/16 窗格；至少两个窗格之间完成一次复制/移动闭环；有明确失败路径与性能基线记录。
 
+## 文档
+
+- 使用者说明：`docs/usage.md`
+- 开发者说明：`docs/developer.md`
+
 ## 必读
 
 - WorkZone 概要：`../../docs/2026-11-26-HIA-Dir-理解与启动概要.md`
 - WorkZone 协作规则：`../../AGENTS.md`
+- 设计基线入口：`../../design/README.md`

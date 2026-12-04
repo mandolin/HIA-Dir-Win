@@ -1,0 +1,90 @@
+# HIA-Dir 开发者说明（骨架）
+
+适用版本：`W-hid-P4` 骨架。技术栈：C++20 + Win32 + D2D/DirectWrite。
+
+## 目录结构
+
+```text
+src/
+  main.cpp              窗口、消息循环、快捷键、演示数据装配
+  core/
+    layout_tree.h/.cpp  二叉分割树、预设、序列化、焦点路由
+    pane_state.h/.cpp   窗格状态、工作区对账
+    snapshot.h/.cpp     批量目录枚举到扁平快照
+  ui/
+    theme.h/.cpp        三层主题 token、对比度校验
+  render/
+    renderer.h/.cpp     D2D 渲染器
+tests/
+  layout_tree_test.cpp  核心模块单测
+  enum_perf.cpp         枚举性能测量
+  enum_perf_full.cpp    对照：FileFullDirectoryInfo
+  capture.cpp           窗口截图（屏幕 DC，用于 D2D 视觉验证）
+scripts/
+  build.ps1             构建脚本（MSVC 直接编译，无 cmake）
+```
+
+## 构建
+
+```powershell
+.\scripts\build.ps1 -TestOnly   # 核心单测 + 性能工具
+.\scripts\build.ps1             # 加上应用
+```
+
+脚本自动设置 `INCLUDE`/`LIB`/`PATH`，无需 `vcvars64.bat`。产物在 `build/`。
+
+## 核心设计
+
+### 分割树（`layout_tree`）
+
+二叉结构：节点要么是 `Pane`，要么是 `Split`（恰好两个子节点）。`Split.ratio` 控制首子节点占比（夹到 0.10–0.90）。8 个预设都由递归构造，无特判。
+
+`serialize()` / `deserialize()` 使用前缀格式：`v1;H:5000;P0;P1;V:5000;P2;P3;`。版本字段供后续迁移。
+
+`navigate_focus()` 按深度优先（视觉顺序）循环焦点。
+
+### 窗格状态（`pane_state`）
+
+每个 `PaneState` 持有路径/标签/排序/筛选/视图/树/选中。选中以 **FRN**（文件引用号）为键，跨重命名保持稳定。焦点是全局的，不在 PaneState 里。
+
+`Workspace::reconcile_panes()` 在布局变化后保留既有 PaneId 的状态、初始化新增、丢弃移除的。
+
+### 快照（`snapshot`）
+
+`EnumerateDirectory()` 用 `GetFileInformationByHandleEx(FileIdBothDirectoryInfo)` 批量枚举，产出扁平 `FileRecord` 数组 + UTF-16 字符串池。视图只操作索引，不反复分配对象。
+
+**FRN 的代价**：该信息类比 `FileFullDirectoryInfo` 多短名与 FRN 字段，枚举慢约 50%。保留是因为选中稳定性是设计契约。
+
+### 主题（`theme`）
+
+三层：`primitive`（色值）→ `semantic`（角色，不含颜色词）→ `component`。业务代码只引用 `Token` 枚举。`ValidateTheme()` 在加载时检查对比度（正文 ≥4.5:1，焦点环 ≥3:1）。
+
+### 渲染（`renderer`）
+
+`Draw()` 递归遍历分割树，按 ratio 计算每格 bounds。`DrawPane()` 绘制合并行与可见文件行。只绘制 `visible_rows` 条记录（虚拟化）。
+
+**窄窗格降级**：<420px 视图切换折叠为当前项；<240px 全部折叠进 ⋮ 溢出按钮，路径框中段省略。名称列保底 60px。
+
+## 视觉验证
+
+D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏幕 DC + BitBlt 抓取：
+
+```powershell
+.\build\capture.exe "HIA-Dir" .\build\shot.bmp
+# 可选：截图前发送 Ctrl+快捷键，如 "t" = Ctrl+T 切树模式
+.\build\capture.exe "HIA-Dir" .\build\shot.bmp "ts"
+```
+
+## 已知问题
+
+| 项 | 状态 |
+| --- | --- |
+| 鼠标交互与分隔条拖动 | 未实现 |
+| 布局持久化 UI | 序列化已实现，未接保存/恢复命令 |
+| 真实图标缓存 | 未实现，当前画占位框 |
+| 批量枚举口径 | 只计数 263 ms vs 完整快照 1.2 s，见私有仓 `dev/evidence/W-hid-P4-perf-baseline-v0.md` |
+| 全局状态栏内容 | 占位，信息分工见 `design/software/layout-model.md` |
+
+## 双语 ROP 注释
+
+所有源码文件头部使用项目约定的 `<lang>` 块：中文在前、英文紧随。每个模块说明其设计依据文档位置。
