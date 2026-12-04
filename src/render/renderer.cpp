@@ -311,18 +311,18 @@ void Renderer::DrawPane(const PaneRenderData& data,
     // 文件列表：只绘制可见行（虚拟化），树占据的宽度不计入列表。
     const float list_left = bounds.left + 4 + tree_width;
     if (data.snapshot) {
-        const float row_h = metrics.row_height;
+        const float list_row_h = metrics.row_height;
         const std::size_t first_row = data.state ? data.state->scroll_position : 0;
         // 用括号包裹 std::max/min，避开 Windows 头文件中同名的宏。
         const std::size_t visible_rows =
-            static_cast<std::size_t>((std::max)(0.0f, (list_bottom - list_top) / row_h)) + 1;
+            static_cast<std::size_t>((std::max)(0.0f, (list_bottom - list_top) / list_row_h)) + 1;
         const std::size_t last_row = (std::min)(data.snapshot->records.size(),
                                                 first_row + visible_rows);
 
         for (std::size_t i = first_row; i < last_row; ++i) {
             const auto& record = data.snapshot->records[i];
-            const float y = list_top + static_cast<float>(i - first_row) * row_h;
-            const D2D1_RECT_F row = {list_left, y, bounds.right - 4, y + row_h};
+            const float y = list_top + static_cast<float>(i - first_row) * list_row_h;
+            const D2D1_RECT_F row = {list_left, y, bounds.right - 4, y + list_row_h};
 
             const bool selected = data.state &&
                 data.state->selected_frns.find(record.frn) != data.state->selected_frns.end();
@@ -349,7 +349,7 @@ void Renderer::DrawPane(const PaneRenderData& data,
             const auto name = data.snapshot->name_of(record);
             DrawText(std::wstring(name),
                      {list_left + 8 + metrics.icon_size, y,
-                      bounds.right - 8, y + row_h},
+                      bounds.right - 8, y + list_row_h},
                      TokenColor(theme, Token::TextPrimary));
         }
     }

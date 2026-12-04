@@ -7,7 +7,10 @@
 // renderer, builds a four-pane workspace, handles layout shortcuts
 // (Ctrl+1/2/4/8/6) and renders the split tree with file lists.</en>
 // </lang>
+#include "file_operations.h"
+#include "hit_test.h"
 #include "layout_tree.h"
+#include "operation_queue.h"
 #include "pane_state.h"
 #include "renderer.h"
 #include "snapshot.h"
@@ -26,6 +29,15 @@ struct AppState {
     std::unordered_map<hid::PaneId, hid::PaneRenderData> render_data;
     hid::Renderer* renderer = nullptr;
     hid::ThemeId theme = hid::ThemeId::Light;
+    hid::OperationQueue operations;
+
+    // 鼠标拖动分隔条状态。
+    bool dragging_splitter = false;
+    std::size_t dragging_split_index = 0;
+
+    // 剪贴板（首版只保存 FRN + 源路径，进程内有效）。
+    hid::OperationKind clipboard_kind = hid::OperationKind::Copy;
+    std::vector<hid::OperationItem> clipboard_items;
 };
 
 AppState g_app;
@@ -144,6 +156,52 @@ void LoadWorkspace() {
     }
 }
 
+// 从窗格的选中项构建操作项列表。目标为焦点窗格当前目录。
+std::vector<hid::OperationItem> BuildItemsFromSelection(
+    hid::PaneId source_pane, const std::wstring& target_dir) {
+    std::vector<hid::OperationItem> items;
+    const auto it = g_app.render_data.find(source_pane);
+    if (it == g_app.render_data.end() || !it->second.state || !it->second.snapshot) return items;
+
+    const auto& snapshot = *it->second.snapshot;
+    for (const auto& record : snapshot.records) {
+        if (it->second.state->selected_frns.find(record.frn) ==
+            it->second.state->selected_frns.end()) continue;
+
+        hid::OperationItem item;
+        const auto name = snapshot.name_of(record);
+        item.display_name = std::wstring(name);
+        item.is_directory = record.is_directory;
+        item.source_path = snapshot.path + L"\\" + item.display_name;
+        item.target_path = target_dir + L"\\" + item.display_name;
+        items.push_back(std::move(item));
+    }
+    return items;
+}
+
+// 提交操作到后台队列。
+void SubmitFileOperation(hid::OperationKind kind) {
+    if (g_app.operations.IsRunning()) return;
+
+    const auto source_pane = g_app.workspace.focused_pane;
+    const auto* state = g_app.workspace.find_pane(source_pane);
+    const auto it = g_app.render_data.find(source_pane);
+    if (!state || it == g_app.render_data.end() || !it->second.snapshot) return;
+    if (state->selected_frns.empty()) return;
+
+    // 目标目录取另一窗格（复制/移动到相邻窗格是核心用法）。
+    std::wstring target_dir = state->current_path();
+    for (const auto& [id, data] : g_app.render_data) {
+        if (id != source_pane && data.snapshot) {
+            target_dir = data.snapshot->path;
+            break;
+        }
+    }
+
+    auto items = BuildItemsFromSelection(source_pane, target_dir);
+    if (!items.empty()) g_app.operations.Submit(kind, std::move(items));
+}
+
 LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     switch (msg) {
     case WM_CREATE: {
@@ -203,6 +261,136 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                 InvalidateRect(hwnd, nullptr, TRUE);
                 return 0;
             }
+            // Ctrl+C / Ctrl+X：把选中项放入进程内剪贴板。
+            if (wparam == 'C' || wparam == 'X') {
+                g_app.clipboard_kind = wparam == 'C'
+                    ? hid::OperationKind::Copy : hid::OperationKind::Move;
+                g_app.clipboard_items.clear();
+                for (const auto& [id, data] : g_app.render_data) {
+                    if (id == g_app.workspace.focused_pane && data.snapshot) {
+                        g_app.clipboard_items = BuildItemsFromSelection(
+                            id, data.snapshot->path);
+                        break;
+                    }
+                }
+                return 0;
+            }
+            // Ctrl+V：粘贴到焦点窗格。目标目录为焦点窗格当前目录。
+            if (wparam == 'V') {
+                if (!g_app.operations.IsRunning() && !g_app.clipboard_items.empty()) {
+                    auto items = g_app.clipboard_items;
+                    const auto* state = g_app.workspace.find_pane(g_app.workspace.focused_pane);
+                    if (state) {
+                        const std::wstring target = state->current_path();
+                        for (auto& item : items) {
+                            const auto leaf = item.display_name;
+                            item.target_path = target + L"\\" + leaf;
+                        }
+                        g_app.operations.Submit(g_app.clipboard_kind, std::move(items));
+                    }
+                }
+                return 0;
+            }
+            return 0;
+        }
+
+        // 非 Ctrl：Delete 删除到回收站，F2 重命名（首版单文件）。
+        if (wparam == VK_DELETE) {
+            SubmitFileOperation(hid::OperationKind::Delete);
+            return 0;
+        }
+        return 0;
+    }
+
+    case WM_LBUTTONDOWN: {
+        const int x = LOWORD(lparam);
+        const int y = HIWORD(lparam);
+        RECT client{};
+        GetClientRect(hwnd, &client);
+        const auto* theme = &hid::BuiltinTheme(g_app.theme);
+        const auto& metrics = theme->metrics;
+
+        // 行数取焦点窗格的快照（简化：每个窗格行数相近）。
+        std::size_t row_count = 0;
+        const auto it = g_app.render_data.find(g_app.workspace.focused_pane);
+        if (it != g_app.render_data.end() && it->second.snapshot) {
+            row_count = it->second.snapshot->records.size();
+        }
+
+        const auto hit = hid::HitTest(
+            g_app.workspace.layout, x, y,
+            static_cast<std::uint32_t>(client.right - client.left),
+            static_cast<std::uint32_t>(client.bottom - client.top),
+            row_count, metrics.row_height, metrics.header_height, metrics.tab_height);
+
+        if (hit.kind == hid::HitKind::Splitter) {
+            g_app.dragging_splitter = true;
+            g_app.dragging_split_index = hit.splitter_index;
+            SetCapture(hwnd);
+            return 0;
+        }
+
+        if (hit.kind == hid::HitKind::FileRow) {
+            auto* state = g_app.workspace.find_pane(hit.pane_id);
+            const auto data_it = g_app.render_data.find(hit.pane_id);
+            if (state && data_it != g_app.render_data.end() && data_it->second.snapshot) {
+                const auto& record = data_it->second.snapshot->records[hit.row_index];
+                const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+                const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+
+                if (ctrl) {
+                    // Ctrl+点击：切换选中。
+                    if (state->selected_frns.find(record.frn) != state->selected_frns.end()) {
+                        state->selected_frns.erase(record.frn);
+                    } else {
+                        state->selected_frns.insert(record.frn);
+                    }
+                } else if (shift) {
+                    // Shift+点击：范围选择（以焦点行为锚点）。
+                    const auto first = (std::min)(state->scroll_position, hit.row_index);
+                    const auto last = (std::max)(state->scroll_position, hit.row_index);
+                    const auto& snapshot = *data_it->second.snapshot;
+                    for (std::size_t i = first; i <= last && i < snapshot.records.size(); ++i) {
+                        state->selected_frns.insert(snapshot.records[i].frn);
+                    }
+                } else {
+                    state->selected_frns.clear();
+                    state->selected_frns.insert(record.frn);
+                }
+                state->focused_frn = record.frn;
+            }
+        }
+
+        if (g_app.workspace.focused_pane != hit.pane_id) {
+            g_app.workspace.focused_pane = hit.pane_id;
+        }
+        InvalidateRect(hwnd, nullptr, TRUE);
+        return 0;
+    }
+
+    case WM_MOUSEMOVE: {
+        if (!g_app.dragging_splitter) return 0;
+        const int x = LOWORD(lparam);
+        const int y = HIWORD(lparam);
+        RECT client{};
+        GetClientRect(hwnd, &client);
+        // 按拖动方向计算新比例。Split 的 direction 需查询树；首版按根方向近似。
+        const auto splits = const_cast<hid::LayoutTree&>(g_app.workspace.layout).split_nodes();
+        if (g_app.dragging_split_index < splits.size()) {
+            const auto* node = splits[g_app.dragging_split_index];
+            const float ratio = node->direction == hid::SplitDirection::Horizontal
+                ? static_cast<float>(x) / static_cast<float>(client.right)
+                : static_cast<float>(y) / static_cast<float>(client.bottom);
+            g_app.workspace.layout.set_ratio_at(g_app.dragging_split_index, ratio);
+            InvalidateRect(hwnd, nullptr, TRUE);
+        }
+        return 0;
+    }
+
+    case WM_LBUTTONUP: {
+        if (g_app.dragging_splitter) {
+            g_app.dragging_splitter = false;
+            ReleaseCapture();
         }
         return 0;
     }
@@ -226,6 +414,21 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             g_app.renderer->Resize(LOWORD(lparam), HIWORD(lparam));
         }
         InvalidateRect(hwnd, nullptr, TRUE);
+        return 0;
+    }
+
+    case WM_TIMER: {
+        hid::OperationStatus status;
+        if (g_app.operations.Poll(status)) {
+            // 操作完成：源窗格与目标窗格都刷新（契约 §6）。
+            // 首版简化为重新枚举所有窗格；USN 驱动刷新留后续周期。
+            for (const auto& pane : g_app.workspace.panes) {
+                const auto it = g_app.render_data.find(pane.id);
+                if (it == g_app.render_data.end() || !it->second.snapshot) continue;
+                hid::EnumerateDirectory(it->second.snapshot->path, *it->second.snapshot);
+            }
+            InvalidateRect(hwnd, nullptr, TRUE);
+        }
         return 0;
     }
 
@@ -264,10 +467,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
     ShowWindow(hwnd, show_command);
     UpdateWindow(hwnd);
 
+    // 设置定时器轮询后台操作进度，保证 UI 不阻塞。
+    SetTimer(hwnd, 1, 100, nullptr);
+
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0)) {
         TranslateMessage(&msg);
         DispatchMessageW(&msg);
     }
+
+    KillTimer(hwnd, 1);
     return static_cast<int>(msg.wParam);
 }

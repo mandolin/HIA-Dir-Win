@@ -24,7 +24,7 @@ namespace hid {
 // 渲染所需的窗格数据：状态 + 快照。
 struct PaneRenderData {
     PaneState* state = nullptr;
-    const DirectorySnapshot* snapshot = nullptr;
+    DirectorySnapshot* snapshot = nullptr;  // 操作完成后需就地刷新
 };
 
 // D2D 渲染器。生命周期与窗口绑定。

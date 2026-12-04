@@ -54,11 +54,43 @@ $testExe = Invoke-Cl @(
 & $testExe
 if ($LASTEXITCODE -ne 0) { throw 'layout engine tests failed' }
 
+Write-Output '=== file operation contract tests ==='
+$fileExe = Invoke-Cl @(
+    (Join-Path $src 'core\file_operations.cpp'),
+    (Join-Path $tests 'file_operations_test.cpp')
+) 'file_operations_test.exe' @('shell32.lib', 'ole32.lib')
+& $fileExe
+if ($LASTEXITCODE -ne 0) { throw 'file operation contract tests failed' }
+
+Write-Output '=== operation queue tests ==='
+$queueExe = Invoke-Cl @(
+    (Join-Path $src 'core\file_operations.cpp'),
+    (Join-Path $src 'core\operation_queue.cpp'),
+    (Join-Path $tests 'operation_queue_test.cpp')
+) 'operation_queue_test.exe' @('shell32.lib', 'ole32.lib')
+& $queueExe
+if ($LASTEXITCODE -ne 0) { throw 'operation queue tests failed' }
+
+Write-Output '=== hit test ==='
+$hitExe = Invoke-Cl @(
+    (Join-Path $src 'core\layout_tree.cpp'),
+    (Join-Path $src 'ui\hit_test.cpp'),
+    (Join-Path $tests 'hit_test_test.cpp')
+) 'hit_test_test.exe' @()
+& $hitExe
+if ($LASTEXITCODE -ne 0) { throw 'hit test failed' }
+
 $perfExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),
     (Join-Path $tests 'enum_perf.cpp')
 ) 'enum_perf.exe' @()
 Write-Output "perf_tool=$perfExe"
+
+$copyPerfExe = Invoke-Cl @(
+    (Join-Path $src 'core\file_operations.cpp'),
+    (Join-Path $tests 'copy_perf.cpp')
+) 'copy_perf.exe' @('shell32.lib', 'ole32.lib')
+Write-Output "copy_perf_tool=$copyPerfExe"
 
 if ($TestOnly) {
     Write-Output 'test-only done'
@@ -71,7 +103,10 @@ $appExe = Invoke-Cl @(
     (Join-Path $src 'core\layout_tree.cpp'),
     (Join-Path $src 'core\pane_state.cpp'),
     (Join-Path $src 'core\snapshot.cpp'),
+    (Join-Path $src 'core\file_operations.cpp'),
+    (Join-Path $src 'core\operation_queue.cpp'),
     (Join-Path $src 'ui\theme.cpp'),
+    (Join-Path $src 'ui\hit_test.cpp'),
     (Join-Path $src 'render\renderer.cpp')
 ) 'hia-dir.exe' @('user32.lib', 'gdi32.lib', 'd2d1.lib', 'dwrite.lib', 'dxguid.lib', 'shell32.lib', 'ole32.lib')
 Write-Output "built=$appExe"

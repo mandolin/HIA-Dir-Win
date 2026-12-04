@@ -65,6 +65,24 @@ scripts/
 
 **窄窗格降级**：<420px 视图切换折叠为当前项；<240px 全部折叠进 ⋮ 溢出按钮，路径框中段省略。名称列保底 60px。
 
+## 文件操作
+
+`src/core/file_operations.cpp` 实现复制/移动/删除/重命名：
+
+- **冲突判定**：`CompareStringOrdinal(..., TRUE)` 实现 NTFS 大小写等价；不做 Unicode 规范化（ADR-0006）。
+- **名称索引**：预建目标目录的大小写不敏感 `unordered_map`，把冲突检测从 O(n²) 降到 O(n)。map 的 value 保存磁盘上的实际大小写，覆盖时用真实名称。
+- **权限预检**：操作前创建临时探测文件，失败则整批失败并给明确原因，不逐个试错。
+- **删除**：`SHFileOperationW(FOF_ALLOWUNDO)` 进回收站。
+- **移动**：`MoveFileExW(MOVEFILE_COPY_ALLOWED)` 同盘走快速重命名路径。
+- **失败收口**：每个失败项进入 `OperationReport`，带 `FailureReason` 与系统错误文本，不静默跳过。
+- **取消**：`std::atomic<bool>` 标志，语义是"停止后续"，不回滚已完成项。
+
+`src/core/operation_queue.cpp` 把 `ExecuteOperation` 放到工作线程；UI 线程通过 100 ms 定时器轮询原子进度，不阻塞。
+
+`src/ui/hit_test.cpp` 与 renderer 使用相同的几何计算，保证点击位置与绘制位置一致。
+
+性能实测见私有 WorkZone `dev/evidence/W-hid-P5-performance.md`。
+
 ## 视觉验证
 
 D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏幕 DC + BitBlt 抓取：
