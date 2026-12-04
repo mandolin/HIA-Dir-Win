@@ -40,6 +40,11 @@ struct AppState {
     float drag_width = 1;
     float drag_height = 1;
 
+    // hover 的分隔条（用于高亮与光标反馈）。
+    std::size_t hovered_splitter = static_cast<std::size_t>(-1);
+    hid::SplitDirection hovered_direction = hid::SplitDirection::Horizontal;
+    hid::SplitDirection dragging_direction = hid::SplitDirection::Horizontal;
+
     // 剪贴板（首版只保存 FRN + 源路径，进程内有效）。
     hid::OperationKind clipboard_kind = hid::OperationKind::Copy;
     std::vector<hid::OperationItem> clipboard_items;
@@ -339,6 +344,7 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             g_app.drag_top = hit.splitter_top;
             g_app.drag_width = (std::max)(1.0f, hit.splitter_width);
             g_app.drag_height = (std::max)(1.0f, hit.splitter_height);
+            g_app.dragging_direction = hit.splitter_direction;
             SetCapture(hwnd);
             return 0;
         }
@@ -382,19 +388,72 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
     }
 
     case WM_MOUSEMOVE: {
-        if (!g_app.dragging_splitter) return 0;
         const int x = LOWORD(lparam);
         const int y = HIWORD(lparam);
-        // 用命中时保存的分割区局部几何计算比例，而不是窗口全局坐标。
-        // 例如 4 窗格下排的分割条位于窗口下半部，用 y/client.bottom 会
-        // 把 400–800 的范围映射成 0.5–1.0，导致拖下面改上面。
-        const auto splits = const_cast<hid::LayoutTree&>(g_app.workspace.layout).split_nodes();
-        if (g_app.dragging_split_index < splits.size()) {
-            const auto* node = splits[g_app.dragging_split_index];
-            const float ratio = node->direction == hid::SplitDirection::Horizontal
-                ? (static_cast<float>(x) - g_app.drag_left) / g_app.drag_width
-                : (static_cast<float>(y) - g_app.drag_top) / g_app.drag_height;
-            g_app.workspace.layout.set_ratio_at(g_app.dragging_split_index, ratio);
+
+        if (g_app.dragging_splitter) {
+            // 用命中时保存的分割区局部几何计算比例，而不是窗口全局坐标。
+            const auto splits = const_cast<hid::LayoutTree&>(g_app.workspace.layout).split_nodes();
+            if (g_app.dragging_split_index < splits.size()) {
+                const auto* node = splits[g_app.dragging_split_index];
+                const float ratio = node->direction == hid::SplitDirection::Horizontal
+                    ? (static_cast<float>(x) - g_app.drag_left) / g_app.drag_width
+                    : (static_cast<float>(y) - g_app.drag_top) / g_app.drag_height;
+                g_app.workspace.layout.set_ratio_at(g_app.dragging_split_index, ratio);
+                InvalidateRect(hwnd, nullptr, TRUE);
+            }
+            return 0;
+        }
+
+        // 非拖动：检测 hover 的分隔条。命中区比可见线宽（见 hit_test.cpp），
+        // 光标由 WM_SETCURSOR 根据方向设置。hover 变化时立即重绘，零延迟。
+        RECT client{};
+        GetClientRect(hwnd, &client);
+        const auto* theme = &hid::BuiltinTheme(g_app.theme);
+        std::size_t row_count = 0;
+        const auto it = g_app.render_data.find(g_app.workspace.focused_pane);
+        if (it != g_app.render_data.end() && it->second.snapshot) {
+            row_count = it->second.snapshot->records.size();
+        }
+        const auto hit = hid::HitTest(
+            g_app.workspace.layout, x, y,
+            static_cast<std::uint32_t>(client.right - client.left),
+            static_cast<std::uint32_t>(client.bottom - client.top),
+            row_count, theme->metrics.row_height,
+            theme->metrics.header_height, theme->metrics.tab_height);
+
+        const std::size_t new_hover = hit.kind == hid::HitKind::Splitter
+            ? hit.splitter_index : static_cast<std::size_t>(-1);
+        const auto new_direction = hit.kind == hid::HitKind::Splitter
+            ? hit.splitter_direction : g_app.hovered_direction;
+        if (new_hover != g_app.hovered_splitter || new_direction != g_app.hovered_direction) {
+            g_app.hovered_splitter = new_hover;
+            g_app.hovered_direction = new_direction;
+            InvalidateRect(hwnd, nullptr, TRUE);
+        }
+        return 0;
+    }
+
+    case WM_SETCURSOR: {
+        // 双向箭头表示"可拖动"，比手型（可点击）语义更准确。
+        // 与 VS Code sash 一致：垂直分割条 ↔，水平分割条 ↕。
+        if (LOWORD(lparam) == HTCLIENT) {
+            const bool on_splitter = g_app.dragging_splitter ||
+                g_app.hovered_splitter != static_cast<std::size_t>(-1);
+            if (on_splitter) {
+                const auto direction = g_app.dragging_splitter
+                    ? g_app.dragging_direction : g_app.hovered_direction;
+                SetCursor(LoadCursor(nullptr, direction == hid::SplitDirection::Horizontal
+                    ? IDC_SIZEWE : IDC_SIZENS));
+                return TRUE;
+            }
+        }
+        return DefWindowProcW(hwnd, msg, wparam, lparam);
+    }
+
+    case WM_MOUSELEAVE: {
+        if (g_app.hovered_splitter != static_cast<std::size_t>(-1)) {
+            g_app.hovered_splitter = static_cast<std::size_t>(-1);
             InvalidateRect(hwnd, nullptr, TRUE);
         }
         return 0;
@@ -416,7 +475,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
                 g_app.workspace.focused_pane,
                 g_app.theme,
                 g_app.workspace.tree_mode,
-                g_app.workspace.status_bar_mode);
+                g_app.workspace.status_bar_mode,
+                g_app.hovered_splitter);
         }
         ValidateRect(hwnd, nullptr);
         return 0;

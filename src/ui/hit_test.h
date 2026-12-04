@@ -32,6 +32,7 @@ struct HitResult {
     float splitter_top = 0;
     float splitter_width = 0;
     float splitter_height = 0;
+    SplitDirection splitter_direction = SplitDirection::Horizontal;
 };
 
 // 对给定布局树与坐标做命中测试。width/height 为窗格区域客户区尺寸。

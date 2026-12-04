@@ -20,6 +20,7 @@ OperationQueue::~OperationQueue() {
 void OperationQueue::ProgressThunk(void* context, std::size_t done,
                                    std::size_t total, const wchar_t* current) {
     auto* self = static_cast<OperationQueue*>(context);
+    self->total_.store(total);
     self->done_.store(done);
     {
         std::lock_guard<std::mutex> lock(self->status_mutex_);

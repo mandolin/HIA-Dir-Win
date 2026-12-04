@@ -18,7 +18,7 @@ static BOOL CALLBACK EnumProc(HWND hwnd, LPARAM lparam) {
     auto* ctx = reinterpret_cast<FindContext*>(lparam);
     wchar_t text[256] = {};
     GetWindowTextW(hwnd, text, 256);
-    if (std::wcsstr(text, ctx->title)) {
+    if (std::wcscmp(text, ctx->title) == 0) {
         ctx->found = hwnd;
         return FALSE;
     }

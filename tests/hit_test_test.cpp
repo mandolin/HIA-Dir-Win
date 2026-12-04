@@ -66,6 +66,19 @@ int main() {
     check(hit.kind == HitKind::Splitter, "root horizontal splitter hit");
     check(hit.splitter_index == 0, "root splitter maps to index 0");
 
+    // 命中区比可见线宽：分割线 x=592±3 都应命中 splitter。
+    // 可见线只有 2px，命中区向两侧各扩 4px（总 10px）。
+    const int mid_x = static_cast<int>(w / 2); // 4 格上排垂直分割线
+    for (const int dx : {-3, -1, 0, 1, 3}) {
+        hit = HitTest(four, mid_x + dx, 200, w, h, row_count,
+                      row_height, header_height, tab_height);
+        check(hit.kind == HitKind::Splitter, "splitter hit area widened");
+    }
+    // 距分割线 12px 应落回文件行，不能抢占窗格内容。
+    hit = HitTest(four, mid_x + 12, 200, w, h, row_count,
+                  row_height, header_height, tab_height);
+    check(hit.kind == HitKind::FileRow, "splitter hit area does not steal rows");
+
     // 头部区域不算文件行。
     hit = HitTest(four, 100, 10, w, h, row_count,
                   row_height, header_height, tab_height);

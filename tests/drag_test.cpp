@@ -13,7 +13,7 @@ static BOOL CALLBACK EnumProc(HWND hwnd, LPARAM lparam) {
     auto* ctx = reinterpret_cast<FindContext*>(lparam);
     wchar_t text[256] = {};
     GetWindowTextW(hwnd, text, 256);
-    if (std::wcsstr(text, ctx->title)) { ctx->found = hwnd; return FALSE; }
+    if (std::wcscmp(text, ctx->title) == 0) { ctx->found = hwnd; return FALSE; }
     return TRUE;
 }
 
@@ -48,6 +48,11 @@ int wmain(int argc, wchar_t** argv) {
     if (y2 == -1) y2 = ch * 3 / 4;
     wprintf(L"drag (%d,%d) -> (%d,%d)\n", x1, y1, x2, y2);
 
+    // 只移动不按下：验证 hover 高亮与光标，不触发拖动。
+    if (x1 == -2) {
+        PostMessage(ctx.found, WM_MOUSEMOVE, 0, MAKELPARAM(cw / 2, ch * 3 / 4));
+        Sleep(300);
+    } else {
     // 直接向窗口投递客户区坐标的鼠标消息，避免屏幕坐标换算偏差。
     PostMessage(ctx.found, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x1, y1));
     Sleep(100);
@@ -59,6 +64,7 @@ int wmain(int argc, wchar_t** argv) {
     }
     PostMessage(ctx.found, WM_LBUTTONUP, 0, MAKELPARAM(x2, y2));
     Sleep(300);
+    }
 
     if (argc >= 7) {
         RECT r{};

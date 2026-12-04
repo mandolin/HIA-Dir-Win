@@ -74,7 +74,8 @@ void Renderer::Draw(const LayoutTree& layout,
                     PaneId focused_pane,
                     ThemeId theme_id,
                     TreeMode tree_mode,
-                    StatusBarMode status_mode) {
+                    StatusBarMode status_mode,
+                    std::size_t hovered_splitter_index) {
     if (!factory_) return;
 
     if (!target_) {
@@ -109,7 +110,9 @@ void Renderer::Draw(const LayoutTree& layout,
         static_cast<float>(rect.left), static_cast<float>(rect.top),
         static_cast<float>(rect.right), static_cast<float>(rect.bottom)};
 
-    DrawNode(layout.root(), bounds, panes, focused_pane, theme, tree_mode, status_mode);
+    std::size_t splitter_index = 0;
+    DrawNode(layout.root(), bounds, panes, focused_pane, theme, tree_mode,
+             status_mode, splitter_index, hovered_splitter_index);
 
     target_->EndDraw();
 }
@@ -120,7 +123,9 @@ void Renderer::DrawNode(const LayoutNode* node,
                         PaneId focused_pane,
                         const Theme& theme,
                         TreeMode tree_mode,
-                        StatusBarMode status_mode) {
+                        StatusBarMode status_mode,
+                        std::size_t& splitter_index,
+                        std::size_t hovered_splitter_index) {
     if (!node) return;
 
     if (node->is_pane()) {
@@ -133,23 +138,46 @@ void Renderer::DrawNode(const LayoutNode* node,
     }
 
     // 分割：按 ratio 切分，留 2px 分隔条。
+    // 可见线默认 1px（border subtle），hover 时 3px + accent，零延迟反馈。
     constexpr float kSplitter = 2.0f;
+    const std::size_t this_split = splitter_index++;
+    const bool hovered = this_split == hovered_splitter_index;
+
     if (node->direction == SplitDirection::Horizontal) {
         const float split_x = bounds.left + Width(bounds) * node->ratio;
         DrawNode(node->children[0].get(),
                  {bounds.left, bounds.top, split_x, bounds.bottom},
-                 panes, focused_pane, theme, tree_mode, status_mode);
+                 panes, focused_pane, theme, tree_mode, status_mode,
+                 splitter_index, hovered_splitter_index);
         DrawNode(node->children[1].get(),
                  {split_x + kSplitter, bounds.top, bounds.right, bounds.bottom},
-                 panes, focused_pane, theme, tree_mode, status_mode);
+                 panes, focused_pane, theme, tree_mode, status_mode,
+                 splitter_index, hovered_splitter_index);
+
+        // 可见线居中于 2px 空隙。hover 时向两侧各扩 1px。
+        const float line_x = hovered ? split_x - 1.0f : split_x;
+        const float line_w = hovered ? 4.0f : 2.0f;
+        brush_->SetColor(ToD2D(TokenColor(theme, hovered
+            ? Token::AccentDefault : Token::BorderStrong)));
+        target_->FillRectangle(
+            {line_x, bounds.top, line_x + line_w, bounds.bottom}, brush_);
     } else {
         const float split_y = bounds.top + Height(bounds) * node->ratio;
         DrawNode(node->children[0].get(),
                  {bounds.left, bounds.top, bounds.right, split_y},
-                 panes, focused_pane, theme, tree_mode, status_mode);
+                 panes, focused_pane, theme, tree_mode, status_mode,
+                 splitter_index, hovered_splitter_index);
         DrawNode(node->children[1].get(),
                  {bounds.left, split_y + kSplitter, bounds.right, bounds.bottom},
-                 panes, focused_pane, theme, tree_mode, status_mode);
+                 panes, focused_pane, theme, tree_mode, status_mode,
+                 splitter_index, hovered_splitter_index);
+
+        const float line_y = hovered ? split_y - 1.0f : split_y;
+        const float line_h = hovered ? 4.0f : 2.0f;
+        brush_->SetColor(ToD2D(TokenColor(theme, hovered
+            ? Token::AccentDefault : Token::BorderStrong)));
+        target_->FillRectangle(
+            {bounds.left, line_y, bounds.right, line_y + line_h}, brush_);
     }
 }
 

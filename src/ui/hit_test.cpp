@@ -51,17 +51,24 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
         return result;
     }
 
-    constexpr float kSplitter = 2.0f;
+    // 可见线只有 2px，但命中区向两侧各扩 4px（总 10px）。
+    // 这是 VS Code sash 的做法：可见细线 + 更宽的透明命中区，
+    // 否则用户很难精确点中 2px 的线。
+    constexpr float kVisibleLine = 2.0f;
+    constexpr float kHitPadding = 4.0f;
     const std::size_t this_split = splitter_counter++;
     if (node->direction == SplitDirection::Horizontal) {
         const float split_x = bounds.left + Width(bounds) * node->ratio;
-        if (x >= split_x && x <= split_x + kSplitter && y >= bounds.top && y < bounds.bottom) {
+        if (x >= split_x - kHitPadding &&
+            x <= split_x + kVisibleLine + kHitPadding &&
+            y >= bounds.top && y < bounds.bottom) {
             result.kind = HitKind::Splitter;
             result.splitter_index = this_split;
             result.splitter_left = bounds.left;
             result.splitter_top = bounds.top;
             result.splitter_width = Width(bounds);
             result.splitter_height = Height(bounds);
+            result.splitter_direction = SplitDirection::Horizontal;
             return result;
         }
         if (x < split_x) {
@@ -74,19 +81,22 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
         // LayoutTree::split_nodes() 的深度优先顺序一致。
         splitter_counter += count_splits(node->children[0].get());
         return HitNode(node->children[1].get(),
-                       {split_x + kSplitter, bounds.top, bounds.right, bounds.bottom},
+                       {split_x + kVisibleLine, bounds.top, bounds.right, bounds.bottom},
                        x, y, row_count, row_height, header_height, tab_height,
                        splitter_counter);
     }
 
     const float split_y = bounds.top + Height(bounds) * node->ratio;
-    if (y >= split_y && y <= split_y + kSplitter && x >= bounds.left && x < bounds.right) {
+    if (y >= split_y - kHitPadding &&
+        y <= split_y + kVisibleLine + kHitPadding &&
+        x >= bounds.left && x < bounds.right) {
         result.kind = HitKind::Splitter;
         result.splitter_index = this_split;
         result.splitter_left = bounds.left;
         result.splitter_top = bounds.top;
         result.splitter_width = Width(bounds);
         result.splitter_height = Height(bounds);
+        result.splitter_direction = SplitDirection::Vertical;
         return result;
     }
     if (y < split_y) {
@@ -97,7 +107,7 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
     }
     splitter_counter += count_splits(node->children[0].get());
     return HitNode(node->children[1].get(),
-                   {bounds.left, split_y + kSplitter, bounds.right, bounds.bottom},
+                   {bounds.left, split_y + kVisibleLine, bounds.right, bounds.bottom},
                    x, y, row_count, row_height, header_height, tab_height,
                    splitter_counter);
 }

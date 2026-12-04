@@ -17,6 +17,7 @@
 #include <d2d1_3.h>
 #include <dwrite.h>
 
+#include <cstddef>
 #include <unordered_map>
 
 namespace hid {
@@ -45,7 +46,8 @@ public:
               PaneId focused_pane,
               ThemeId theme,
               TreeMode tree_mode,
-              StatusBarMode status_mode);
+              StatusBarMode status_mode,
+              std::size_t hovered_splitter_index = static_cast<std::size_t>(-1));
 
 private:
     HWND hwnd_ = nullptr;
@@ -65,7 +67,9 @@ private:
                   PaneId focused_pane,
                   const Theme& theme,
                   TreeMode tree_mode,
-                  StatusBarMode status_mode);
+                  StatusBarMode status_mode,
+                  std::size_t& splitter_index,
+                  std::size_t hovered_splitter_index);
 
     void DrawPane(const PaneRenderData& data,
                   D2D1_RECT_F bounds,
