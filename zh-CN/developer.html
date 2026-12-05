@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开发者说明 · HIA-Dir</title>
+<style>
+:root { color-scheme: light; --bg:#f8fafc; --fg:#0f172a; --muted:#64748b;
+        --line:#e2e8f0; --accent:#0d9488; --notice:#fef3c7; }
+body { margin:0; font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;
+        background:var(--bg); color:var(--fg); }
+header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; }
+header h1 { margin:0; font-size:20px; }
+nav a, .langs a { margin:0 10px 0 0; color:var(--accent); text-decoration:none; }
+nav a.active, .langs a.active { font-weight:600; border-bottom:2px solid var(--accent); }
+main { max-width:960px; margin:24px auto; padding:0 20px; }
+.tagline { color:var(--muted); font-size:17px; }
+.notice { background:var(--notice); border-left:4px solid #d97706;
+           padding:10px 14px; margin:16px 0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; }
+th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+th { background:#f1f5f9; }
+pre { background:#0f172a; color:#e2e8f0; padding:14px; overflow:auto; border-radius:6px; }
+code { font-family:Consolas,monospace; }
+blockquote { border-left:4px solid var(--line); margin:12px 0; padding:4px 14px; color:var(--muted); }
+footer { border-top:1px solid var(--line); margin-top:40px; padding:16px 24px;
+          color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HIA-Dir</h1>
+  <nav><a href="index.html">HIA-Dir 首页</a>
+<a href="usage.html">使用说明</a>
+<a href="developer.html" class=active>开发者说明</a>
+<a href="glossary.html">术语表</a>
+<a href="comment-examples.html">双语注释样例</a>
+<a href="walkthrough.html">文档走查</a>
+<a href="site-build.html">站点构建</a></nav>
+  <div class="langs">语言: <a href="../zh-CN/developer.html" class=active>zh-CN</a>
+<a href="../en/developer.html">en</a></div>
+</header>
+<main>
+<h1>HIA-Dir 开发者说明（骨架）</h1>
+<p>适用版本：<code>W-hid-P4</code> 骨架。技术栈：C++20 + Win32 + D2D/DirectWrite。</p>
+<h2>目录结构</h2>
+<pre><code>src/
+  main.cpp              窗口、消息循环、快捷键、演示数据装配
+  core/
+    layout_tree.h/.cpp  二叉分割树、预设、序列化、焦点路由
+    pane_state.h/.cpp   窗格状态、工作区对账
+    snapshot.h/.cpp     批量目录枚举到扁平快照
+  ui/
+    theme.h/.cpp        三层主题 token、对比度校验
+  render/
+    renderer.h/.cpp     D2D 渲染器
+tests/
+  layout_tree_test.cpp  核心模块单测
+  enum_perf.cpp         枚举性能测量
+  enum_perf_full.cpp    对照：FileFullDirectoryInfo
+  capture.cpp           窗口截图（屏幕 DC，用于 D2D 视觉验证）
+scripts/
+  build.ps1             构建脚本（MSVC 直接编译，无 cmake）</code></pre>
+<h2>构建</h2>
+<pre><code>.\scripts\build.ps1 -TestOnly   # 注释 gate + 核心单测 + 性能工具
+.\scripts\build.ps1             # 加上应用
+.\scripts\check-comment-profile.ps1  # 单独运行注释 gate</code></pre>
+<p>构建第一步是双语 ROP 注释 gate：检查 <code>src/</code> 下每个 <code>.cpp</code>/<code>.h</code> 的 <code>&lt;lang&gt;</code> 块、双语齐备、顺序与中文段的可追溯设计依据。失败即中止，输出真实失败文件列表。规则见外层 WorkZone <code>dev/adr/ADR-0007</code>。</p>
+<h3>文档生成 / 检查入口</h3>
+<table><thead><tr><th>入口</th><th>存在</th><th>说明</th></tr></thead><tbody>
+<tr><td>注释检查 gate</td><td>✅</td><td><code>scripts/check-comment-profile.ps1</code>，25/25 通过</td></tr>
+<tr><td>注释样例</td><td>✅</td><td><code>docs/comment-examples.md</code>，覆盖文件/结构/函数/常量/边界</td></tr>
+<tr><td>中英术语表</td><td>✅</td><td><code>docs/glossary.md</code></td></tr>
+<tr><td>HTML/PDF 文档生成器</td><td>❌</td><td>不存在。ADR-0007 判定 C++ 不在 Documentation Sys 支持范围，不臆造生成器</td></tr>
+<tr><td>官网构建</td><td>❌</td><td>由 <code>W-hid-P11</code> 承接</td></tr>
+</tbody></table>
+<p>新增术语必须同步 <code>docs/glossary.md</code>；新增源码文件必须按 <code>docs/comment-examples.md</code> 写头块并通过 gate。</p>
+<p>脚本自动设置 <code>INCLUDE</code>/<code>LIB</code>/<code>PATH</code>，无需 <code>vcvars64.bat</code>。产物在 <code>build/</code>。</p>
+<h2>核心设计</h2>
+<h3>分割树（<code>layout_tree</code>）</h3>
+<p>二叉结构：节点要么是 <code>Pane</code>，要么是 <code>Split</code>（恰好两个子节点）。<code>Split.ratio</code> 控制首子节点占比（夹到 0.10–0.90）。8 个预设都由递归构造，无特判。</p>
+<p><code>serialize()</code> / <code>deserialize()</code> 使用前缀格式：<code>v1;H:5000;P0;P1;V:5000;P2;P3;</code>。版本字段供后续迁移。</p>
+<p><code>navigate_focus()</code> 按深度优先（视觉顺序）循环焦点。</p>
+<h3>窗格状态（<code>pane_state</code>）</h3>
+<p>每个 <code>PaneState</code> 持有路径/标签/排序/筛选/视图/树/选中。选中以 <strong>FRN</strong>（文件引用号）为键，跨重命名保持稳定。焦点是全局的，不在 PaneState 里。</p>
+<p><code>Workspace::reconcile_panes()</code> 在布局变化后保留既有 PaneId 的状态、初始化新增、丢弃移除的。</p>
+<h3>快照（<code>snapshot</code>）</h3>
+<p><code>EnumerateDirectory()</code> 用 <code>GetFileInformationByHandleEx(FileIdBothDirectoryInfo)</code> 批量枚举，产出扁平 <code>FileRecord</code> 数组 + UTF-16 字符串池。视图只操作索引，不反复分配对象。</p>
+<p><strong>FRN 的代价</strong>：该信息类比 <code>FileFullDirectoryInfo</code> 多短名与 FRN 字段，枚举慢约 50%。保留是因为选中稳定性是设计契约。</p>
+<h3>主题（<code>theme</code>）</h3>
+<p>三层：<code>primitive</code>（色值）→ <code>semantic</code>（角色，不含颜色词）→ <code>component</code>。业务代码只引用 <code>Token</code> 枚举。<code>ValidateTheme()</code> 在加载时检查对比度（正文 ≥4.5:1，焦点环 ≥3:1）。</p>
+<h3>渲染（<code>renderer</code>）</h3>
+<p><code>Draw()</code> 递归遍历分割树，按 ratio 计算每格 bounds。<code>DrawPane()</code> 绘制合并行与可见文件行。只绘制 <code>visible_rows</code> 条记录（虚拟化）。</p>
+<p><strong>窄窗格降级</strong>：&lt;420px 视图切换折叠为当前项；&lt;240px 全部折叠进 ⋮ 溢出按钮，路径框中段省略。名称列保底 60px。</p>
+<h2>文件操作</h2>
+<p><code>src/core/file_operations.cpp</code> 实现复制/移动/删除/重命名：</p>
+<ul><li><strong>冲突判定</strong>：<code>CompareStringOrdinal(..., TRUE)</code> 实现 NTFS 大小写等价；不做 Unicode 规范化（ADR-0006）。</li><li><strong>名称索引</strong>：预建目标目录的大小写不敏感 <code>unordered_map</code>，把冲突检测从 O(n²) 降到 O(n)。map 的 value 保存磁盘上的实际大小写，覆盖时用真实名称。</li><li><strong>权限预检</strong>：操作前创建临时探测文件，失败则整批失败并给明确原因，不逐个试错。</li><li><strong>删除</strong>：<code>SHFileOperationW(FOF_ALLOWUNDO)</code> 进回收站。</li><li><strong>移动</strong>：<code>MoveFileExW(MOVEFILE_COPY_ALLOWED)</code> 同盘走快速重命名路径。</li><li><strong>失败收口</strong>：每个失败项进入 <code>OperationReport</code>，带 <code>FailureReason</code> 与系统错误文本，不静默跳过。</li><li><strong>取消</strong>：<code>std::atomic&lt;bool&gt;</code> 标志，语义是&quot;停止后续&quot;，不回滚已完成项。</li></ul>
+<p><code>src/core/operation_queue.cpp</code> 把 <code>ExecuteOperation</code> 放到工作线程；UI 线程通过 100 ms 定时器轮询原子进度，不阻塞。</p>
+<p><code>src/ui/hit_test.cpp</code> 与 renderer 使用相同的几何计算，保证点击位置与绘制位置一致。</p>
+<p>性能实测见私有 WorkZone <code>dev/evidence/W-hid-P5-performance.md</code>。</p>
+<h2>检索与比较</h2>
+<p><code>src/core/search.cpp</code>：</p>
+<ul><li>名称匹配用 <code>CompareStringOrdinal</code>，与 NTFS 大小写等价语义一致；不做 Unicode 规范化（ADR-0006）。</li><li><code>FilterSnapshot</code> 只产出索引数组，不改快照。</li><li><code>RecursiveSearch</code> 用显式栈避免深层目录栈溢出；写入 <code>SearchState</code>，由后台线程执行。</li></ul>
+<p><code>src/core/compare.cpp</code>：两个快照先按大小写不敏感名称排序，再归并遍历，输出仅左/仅右/不同/相同四类。</p>
+<p><strong>性能要点</strong>：<code>Renderer</code> 对过滤结果按 <code>(PaneId, filter_text, snapshot指针)</code> 缓存。100 万文件全量过滤 212 ms，每帧重算会卡 UI；缓存命中后接近 0。</p>
+<p><code>EnumerateDirectory</code> 已排除 <code>.</code> 与 <code>..</code>——它们是目录项而非真实文件，不应进入过滤、比较或选中。</p>
+<p>性能实测见私有 WorkZone <code>dev/evidence/W-hid-P6-performance.md</code>。</p>
+<h2>异步化与变更监听</h2>
+<p><code>src/core/async_enumerator.cpp</code>：单后台线程串行枚举，避免 16 窗格同时枚举争用磁盘。请求带 generation，新请求使旧结果失效。UI 线程只在 <code>WM_TIMER</code> 中取回结果并替换快照。</p>
+<p><code>src/core/directory_watcher.cpp</code>：<code>ReadDirectoryChangesW</code> 监听每个窗格目录，外部程序改动也标记脏窗格，触发异步重枚举（契约 E9 的实用实现，非 USN Journal）。</p>
+<p><code>src/main.cpp</code>：100 万文件比较移到后台线程；UI 消息循环采样 <code>DispatchMessage</code> 耗时并写入 <code>ui-latency.txt</code>（E10 实测）。</p>
+<p><strong>铁律</strong>：后台线程只写全局结果或线程安全容器，不碰 UI 状态；所有 UI 变更在 WM_TIMER 中完成。</p>
+<p><code>DirectorySnapshot::enumerated</code> 区分&quot;枚举中&quot;与&quot;真空目录&quot;，列表为空时显示&quot;正在枚举…&quot;。</p>
+<p>性能与交接见私有 WorkZone <code>dev/evidence/W-hid-P7-performance.md</code> 与 <code>dev/plans/handover.md</code>。</p>
+<h2>视觉验证</h2>
+<p>D2D 是 GPU 合成的，<code>PrintWindow</code> 抓到全黑。<code>tests/capture.cpp</code> 用屏幕 DC + BitBlt 抓取。窗口按<strong>类名 <code>HIA-Dir-Window</code></strong> 精确匹配——标题含 &quot;HIA-Dir&quot; 会误匹配到 VS Code。</p>
+<pre><code>.\build\capture.exe &quot;HIA-Dir&quot; .\build\shot.bmp
+# 按键语法：大写 = Ctrl+键，小写 = 文本输入，~X = Ctrl+Shift+X，| = Esc
+.\build\capture.exe &quot;HIA-Dir&quot; .\build\shot.bmp &quot;Fmd|&quot;    # Ctrl+F 输入 md 后 Esc
+.\build\capture.exe &quot;HIA-Dir&quot; .\build\shot.bmp &quot;~C&quot;      # Ctrl+Shift+C 比较
+.\build\drag_test.exe &quot;HIA-Dir&quot; -1 -1 -1 -1 .\build\drag.bmp  # 按比例拖动下排分隔条</code></pre>
+<h2>失败路径与调试</h2>
+<table><thead><tr><th>症状</th><th>检查</th></tr></thead><tbody>
+<tr><td>注释 gate 失败</td><td>看 <code>check-comment-profile.ps1</code> 输出的文件列表与原因；补 <code>&lt;zh-CN&gt;</code> 段的设计依据引用</td></tr>
+<tr><td>编译报 LNK2019</td><td>构建脚本 <code>Invoke-Cl</code> 的应用目标是否漏了 <code>.cpp</code>（新增模块必须加入）</td></tr>
+<tr><td>运行无窗口</td><td>检查 <code>RegisterClassExW</code> 是否成功；<code>WM_CREATE</code> 中 D2D 初始化失败会返回 -1</td></tr>
+<tr><td>列表一直&quot;正在枚举…&quot;</td><td><code>AsyncEnumerator</code> 后台线程是否卡住；检查目录路径是否存在；<code>DirectorySnapshot::enumerated</code> 是否置位</td></tr>
+<tr><td>布局切换后内容不变</td><td><code>PopulatePanes()</code> 是否被调用；generation 是否让旧结果失效</td></tr>
+<tr><td>分隔条拖不动</td><td>命中区 10px 是否命中；<code>LayoutTree::split_nodes()</code> 顺序与 <code>HitTest</code> 计数器是否一致（回归测试覆盖）</td></tr>
+<tr><td>粘贴不生效</td><td>剪贴板项是否非空；目标窗格是否为焦点；操作队列是否正在运行</td></tr>
+<tr><td>截图抓到 VS Code</td><td>工具必须用窗口类名匹配，见上节</td></tr>
+<tr><td>推送远端失败</td><td>网络重置时重试；外层仓用 <code>tools/push-via-api.ps1</code> + <code>sync-tree-from-api.ps1</code></td></tr>
+</tbody></table>
+<p><strong>调试原则</strong>：先看 gate / 单测 / 日志的真实输出，不猜。UI 消息延迟可看退出时生成的 <code>ui-latency.txt</code>。</p>
+<h2>已知问题</h2>
+<table><thead><tr><th>项</th><th>状态</th></tr></thead><tbody>
+<tr><td>鼠标交互与分隔条拖动</td><td>已实现；hover 10px 命中区 + 双向箭头光标</td></tr>
+<tr><td>布局持久化</td><td>已实现：<code>Ctrl+G</code>/<code>Ctrl+H</code>，启动自动恢复；待支持多命名工作区</td></tr>
+<tr><td>真实图标缓存</td><td>未实现，当前画占位框</td></tr>
+<tr><td>过滤防抖</td><td>缓存已缓解，首次约 200 ms；未做防抖</td></tr>
+<tr><td>E10 16 ms 门禁</td><td>84 条消息中 3 条超预算（最大 58 ms），移交 <code>W-hid-P19</code></td></tr>
+<tr><td>全局状态栏内容</td><td>占位，信息分工见 <code>design/software/layout-model.md</code></td></tr>
+</tbody></table>
+<h2>双语 ROP 注释</h2>
+<p>所有源码文件头部使用项目约定的 <code>&lt;lang&gt;</code> 块：中文在前、英文紧随。每个模块说明其设计依据文档位置。</p>
+<table><thead><tr><th>资源</th><th>位置</th></tr></thead><tbody>
+<tr><td>规则</td><td><code>AGENTS.md</code>、外层 <code>dev/adr/ADR-0007</code></td></tr>
+<tr><td>样例</td><td><code>docs/comment-examples.md</code></td></tr>
+<tr><td>术语表</td><td><code>docs/glossary.md</code></td></tr>
+<tr><td>检查 gate</td><td><code>scripts/check-comment-profile.ps1</code>（构建时自动运行）</td></tr>
+</tbody></table>
+<hr>
+<p><a href="https://github.com/mandolin/HIA-Dir-Win/blob/main/docs/developer.md">查看源码 Markdown</a> <small>本页由 site/manifest.json 单一来源生成，请勿手工编辑 HTML。</small></p>
+</main>
+<footer>HIA-Dir · 中文优先的中英双语项目</footer>
+</body>
+</html>

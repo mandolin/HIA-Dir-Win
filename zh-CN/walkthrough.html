@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文档走查 · HIA-Dir</title>
+<style>
+:root { color-scheme: light; --bg:#f8fafc; --fg:#0f172a; --muted:#64748b;
+        --line:#e2e8f0; --accent:#0d9488; --notice:#fef3c7; }
+body { margin:0; font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;
+        background:var(--bg); color:var(--fg); }
+header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; }
+header h1 { margin:0; font-size:20px; }
+nav a, .langs a { margin:0 10px 0 0; color:var(--accent); text-decoration:none; }
+nav a.active, .langs a.active { font-weight:600; border-bottom:2px solid var(--accent); }
+main { max-width:960px; margin:24px auto; padding:0 20px; }
+.tagline { color:var(--muted); font-size:17px; }
+.notice { background:var(--notice); border-left:4px solid #d97706;
+           padding:10px 14px; margin:16px 0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; }
+th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+th { background:#f1f5f9; }
+pre { background:#0f172a; color:#e2e8f0; padding:14px; overflow:auto; border-radius:6px; }
+code { font-family:Consolas,monospace; }
+blockquote { border-left:4px solid var(--line); margin:12px 0; padding:4px 14px; color:var(--muted); }
+footer { border-top:1px solid var(--line); margin-top:40px; padding:16px 24px;
+          color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HIA-Dir</h1>
+  <nav><a href="index.html">HIA-Dir 首页</a>
+<a href="usage.html">使用说明</a>
+<a href="developer.html">开发者说明</a>
+<a href="glossary.html">术语表</a>
+<a href="comment-examples.html">双语注释样例</a>
+<a href="walkthrough.html" class=active>文档走查</a>
+<a href="site-build.html">站点构建</a></nav>
+  <div class="langs">语言: <a href="../zh-CN/walkthrough.html" class=active>zh-CN</a>
+<a href="../en/walkthrough.html">en</a></div>
+</header>
+<main>
+<h1>文档走查记录</h1>
+<table><thead><tr><th>字段</th><th>内容</th></tr></thead><tbody>
+<tr><td>日期</td><td>2026-12-04</td></tr>
+<tr><td>工作项</td><td><code>W-hid-P10</code></td></tr>
+<tr><td>目的</td><td>验证&quot;按文档逐步执行能走通&quot;，保留真实命令与结果</td></tr>
+<tr><td>环境</td><td>PowerShell 7，Intel N150 / Windows 11</td></tr>
+</tbody></table>
+<h2>1. 走查 1：注释 gate 单独运行</h2>
+<p><strong>文档入口</strong>：<code>docs/developer.md</code> §构建 → <code>check-comment-profile.ps1</code></p>
+<pre><code>cd C:\Project\HIA-Dir\prjs\HIA-Dir-Win
+.\scripts\check-comment-profile.ps1</code></pre>
+<p><strong>真实输出</strong>：</p>
+<pre><code>checked=25 passed=25 failed=0
+all comment profiles passed</code></pre>
+<p><strong>结论</strong>：通过。gate 输出真实计数与失败列表，不静默兜底。</p>
+<h2>2. 走查 2：构建（含 gate 与全部单测）</h2>
+<p><strong>文档入口</strong>：<code>docs/developer.md</code> §构建</p>
+<pre><code>.\scripts\build.ps1 -TestOnly</code></pre>
+<p><strong>真实输出（节选）</strong>：</p>
+<pre><code>=== bilingual comment profile gate ===
+checked=25 passed=25 failed=0
+all comment profiles passed
+=== layout engine test ===
+failures=0
+=== file operation contract tests ===
+failures=0
+=== operation queue tests ===
+failures=0
+=== hit test ===
+failures=0
+=== search and compare tests ===
+failures=0
+perf_tool=...\build\enum_perf.exe
+copy_perf_tool=...\build\copy_perf.exe
+search_perf_tool=...\build\search_perf.exe
+test-only done</code></pre>
+<p><strong>结论</strong>：通过。gate 在编译前运行，所有测试套件 failures=0。</p>
+<h2>3. 走查 3：文档入口齐备</h2>
+<p><strong>文档入口</strong>：<code>docs/developer.md</code> §文档生成 / 检查入口</p>
+<pre><code>Get-ChildItem docs -Filter *.md | Select-Object -ExpandProperty Name</code></pre>
+<p><strong>真实输出</strong>：</p>
+<pre><code>comment-examples.md
+developer.md
+glossary.md
+usage.md</code></pre>
+<p><strong>结论</strong>：通过。四个入口齐备，且 <code>developer.md</code> 明确登记&quot;无 HTML/PDF 生成器&quot;。</p>
+<h2>4. 走查 4：新维护者按样例写注释</h2>
+<p><strong>文档入口</strong>：<code>docs/comment-examples.md</code> §2 文件头</p>
+<p><strong>方法</strong>：取 <code>src/core/layout_tree.h</code> 的真实头块，对照样例逐项检查：</p>
+<table><thead><tr><th>检查项</th><th>样例要求</th><th>实际</th></tr></thead><tbody>
+<tr><td><code>&lt;lang&gt;</code> 块</td><td>文件前 20 行</td><td>第 1 行</td></tr>
+<tr><td>顺序</td><td><code>&lt;zh-CN&gt;</code> 在 <code>&lt;en&gt;</code> 前</td><td>符合</td></tr>
+<tr><td>设计依据</td><td>中文段含 <code>design/...</code></td><td><code>design/software/layout-model.md §2</code></td></tr>
+<tr><td>工程代号</td><td>写全称</td><td>未涉及</td></tr>
+</tbody></table>
+<p><strong>结论</strong>：通过。样例与真实源码一致，新维护者可按此复现。</p>
+<h2>5. 走查 5：术语一致性</h2>
+<p><strong>文档入口</strong>：<code>docs/glossary.md</code></p>
+<p>抽查 <code>docs/usage.md</code> 与 <code>docs/developer.md</code> 中的术语：</p>
+<table><thead><tr><th>概念</th><th>术语表</th><th>文档实际</th><th>一致</th></tr></thead><tbody>
+<tr><td>窗格</td><td>pane</td><td>pane / 窗格</td><td>✅</td></tr>
+<tr><td>分隔条</td><td>splitter</td><td>分隔条 / splitter</td><td>✅</td></tr>
+<tr><td>即时过滤</td><td>instant filter</td><td>即时过滤</td><td>✅</td></tr>
+<tr><td>异步枚举器</td><td>async enumerator</td><td><code>AsyncEnumerator</code></td><td>✅</td></tr>
+<tr><td>工程代号</td><td>全称</td><td><code>W-hid-P7</code> 等全称</td><td>✅</td></tr>
+</tbody></table>
+<p><strong>结论</strong>：通过。</p>
+<h2>6. 未走查项</h2>
+<table><thead><tr><th>项</th><th>原因</th></tr></thead><tbody>
+<tr><td>UI 交互走查（Ctrl+F / 比较 / 拖动）</td><td>已在 <code>W-hid-P4</code>–<code>W-hid-P7</code> 用截图工具验证，证据在各 closeout</td></tr>
+<tr><td>真实安装/分发流程</td><td><code>W-hid-P5</code> 非目标，后续周期</td></tr>
+<tr><td>官网构建</td><td><code>W-hid-P11</code> 承接，当前不存在</td></tr>
+</tbody></table>
+<h2>7. 结论</h2>
+<p>按 <code>docs/usage.md</code> 与 <code>docs/developer.md</code> 的入口逐步执行，5 项走查全部得到预期结果。文档&quot;按步骤能走通&quot;的验收口径成立。</p>
+<hr>
+<p><a href="https://github.com/mandolin/HIA-Dir-Win/blob/main/docs/walkthrough.md">查看源码 Markdown</a> <small>本页由 site/manifest.json 单一来源生成，请勿手工编辑 HTML。</small></p>
+</main>
+<footer>HIA-Dir · 中文优先的中英双语项目</footer>
+</body>
+</html>

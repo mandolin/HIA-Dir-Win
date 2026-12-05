@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bilingual Comment Examples · HIA-Dir</title>
+<style>
+:root { color-scheme: light; --bg:#f8fafc; --fg:#0f172a; --muted:#64748b;
+        --line:#e2e8f0; --accent:#0d9488; --notice:#fef3c7; }
+body { margin:0; font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;
+        background:var(--bg); color:var(--fg); }
+header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; }
+header h1 { margin:0; font-size:20px; }
+nav a, .langs a { margin:0 10px 0 0; color:var(--accent); text-decoration:none; }
+nav a.active, .langs a.active { font-weight:600; border-bottom:2px solid var(--accent); }
+main { max-width:960px; margin:24px auto; padding:0 20px; }
+.tagline { color:var(--muted); font-size:17px; }
+.notice { background:var(--notice); border-left:4px solid #d97706;
+           padding:10px 14px; margin:16px 0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; }
+th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+th { background:#f1f5f9; }
+pre { background:#0f172a; color:#e2e8f0; padding:14px; overflow:auto; border-radius:6px; }
+code { font-family:Consolas,monospace; }
+blockquote { border-left:4px solid var(--line); margin:12px 0; padding:4px 14px; color:var(--muted); }
+footer { border-top:1px solid var(--line); margin-top:40px; padding:16px 24px;
+          color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HIA-Dir</h1>
+  <nav><a href="index.html">HIA-Dir Home</a>
+<a href="usage.html">User Guide</a>
+<a href="developer.html">Developer Guide</a>
+<a href="glossary.html">Glossary</a>
+<a href="comment-examples.html" class=active>Bilingual Comment Examples</a>
+<a href="walkthrough.html">Documentation Walkthrough</a>
+<a href="site-build.html">Site Build</a></nav>
+  <div class="langs">Language: <a href="../zh-CN/comment-examples.html">zh-CN</a>
+<a href="../en/comment-examples.html" class=active>en</a></div>
+</header>
+<main>
+<div class="notice">The English version of this page is not ready yet. Please refer to the Chinese version; do not mix screenshots or examples across languages.</div>
+<h1>双语 ROP 注释样例</h1>
+<table><thead><tr><th>字段</th><th>内容</th></tr></thead><tbody>
+<tr><td>适用</td><td><code>prjs/HIA-Dir-Win</code> 全部 <code>.cpp</code>/<code>.h</code> 源码</td></tr>
+<tr><td>规则来源</td><td><code>dev/adr/ADR-0007</code>（外层 WorkZone）、本仓 <code>AGENTS.md</code></td></tr>
+<tr><td>检查 gate</td><td><code>scripts/check-comment-profile.ps1</code>，已接入 <code>scripts/build.ps1</code></td></tr>
+</tbody></table>
+<h2>1. 总原则</h2>
+<table><thead><tr><th>项</th><th>要求</th></tr></thead><tbody>
+<tr><td>顺序</td><td>中文在前，英文紧随</td></tr>
+<tr><td>语言标签</td><td><code>&lt;zh-CN&gt;</code> / <code>&lt;en&gt;</code>，与 ADR-0006 的 BCP 47 一致</td></tr>
+<tr><td>设计依据</td><td>中文段必须含可追溯标记：<code>design/...</code>、<code>ADR-...</code>、<code>W-hid-...</code> 或&quot;契约&quot;</td></tr>
+<tr><td>工程代号</td><td>每次写全称，不写 <code>P4</code>、<code>W-P4</code> 之类缩写</td></tr>
+<tr><td>用户可见字符串</td><td>不内嵌在业务代码，走资源表（ADR-0006 §2）</td></tr>
+<tr><td>不臆造</td><td>不写&quot;由 Documentation Sys 生成&quot;之类工具链声明（ADR-0007）</td></tr>
+</tbody></table>
+<h2>2. 文件头（每个源码文件必须有）</h2>
+<p>真实示例，来自 <code>src/core/layout_tree.h</code>：</p>
+<pre><code>// &lt;lang&gt;
+// &lt;zh-CN&gt;窗格布局引擎：二叉分割树的定义与操作。
+// 分割树是 HIA-Dir 多窗格能力的基础数据结构：每个节点要么是窗格（Pane），
+// 要么是分割（Split，恰好两个子节点）。任意 N 格布局都可递归表达。
+// 设计依据：design/software/layout-model.md §2。&lt;/zh-CN&gt;
+// &lt;en&gt;Pane layout engine: binary split tree definition and operations.
+// Design reference: design/software/layout-model.md §2.&lt;/en&gt;
+// &lt;/lang&gt;
+#pragma once</code></pre>
+<p><strong>gate 检查</strong>：<code>&lt;lang&gt;</code> 块存在、<code>&lt;zh-CN&gt;</code> 在 <code>&lt;en&gt;</code> 之前、中文段含 <code>design/</code>。</p>
+<h2>3. 结构体 / 类</h2>
+<p>字段级说明写在结构设计依据之后。用中文说明约束，英文只做对应翻译。</p>
+<pre><code>// &lt;lang&gt;
+// &lt;zh-CN&gt;窗格状态：每个窗格独立持有路径、标签、排序、筛选、视图、树与选中。
+// 焦点是全局唯一的，不属于 PaneState。
+// 设计依据：design/software/layout-model.md §2.3、§2.0。&lt;/zh-CN&gt;
+// &lt;en&gt;Per-pane state: path, tabs, sort, filter, view, tree and selection.
+// Focus is global and intentionally not part of PaneState.&lt;/en&gt;
+// &lt;/lang&gt;
+struct PaneState {
+    PaneId id = kInvalidPane;              // 稳定标识，跨布局变化保留
+    std::wstring filter_text;              // 窗格级筛选，不含用户可见提示文案
+    std::unordered_set&lt;std::uint64_t&gt; selected_frns;  // FRN 键，跨重命名稳定
+};</code></pre>
+<h2>4. 函数</h2>
+<p>在函数上方用简短 <code>&lt;lang&gt;</code> 块说明职责、边界与失败语义。<strong>不要</strong>只写&quot;获取/设置&quot;之类无信息量的注释。</p>
+<pre><code>// &lt;lang&gt;
+// &lt;zh-CN&gt;执行一次操作。同步执行，调用方负责放到后台线程。
+// 返回完整报告；每个失败项都有明确 reason 与 detail，不静默跳过。
+// 契约依据：design/software/file-operations-contract.md §4。&lt;/zh-CN&gt;
+// &lt;en&gt;Execute one operation synchronously; caller moves it to a worker
+// thread. Every failure is recorded with an explicit reason.&lt;/en&gt;
+// &lt;/lang&gt;
+OperationReport ExecuteOperation(/* ... */);</code></pre>
+<h2>5. 常量与枚举</h2>
+<p>常量说明&quot;为什么是这个值&quot;，而不是&quot;这个值是什么&quot;。</p>
+<pre><code>// &lt;lang&gt;
+// &lt;zh-CN&gt;布局格式版本，用于持久化后的迁移。
+// 设计依据：design/software/layout-model.md §2（序列化前缀格式）。&lt;/zh-CN&gt;
+// &lt;en&gt;Layout format version for migration after persistence.&lt;/en&gt;
+// &lt;/lang&gt;
+constexpr std::uint32_t kLayoutVersion = 1;</code></pre>
+<h2>6. 跨平台 / ABI 边界</h2>
+<p>必须写明平台假设与不做什么，避免后续维护者误用。</p>
+<pre><code>// &lt;lang&gt;
+// &lt;zh-CN&gt;批量枚举实现。用 GetFileInformationByHandleEx(FileIdBothDirectoryInfo)
+// 一次读多条记录，避免逐条 FindNextFile + malloc。
+// 选 FileIdBothDirectoryInfo 而非 FileFullDirectoryInfo：前者含 FileId（FRN），
+// 是选中状态跨重命名保持稳定的关键。
+// 设计依据：design/software/view-modes.md §5、ADR-0004。&lt;/zh-CN&gt;
+// &lt;en&gt;Batched directory enumeration with FRN. Design reference:
+// design/software/view-modes.md §5, ADR-0004.&lt;/en&gt;
+// &lt;/lang&gt;</code></pre>
+<h2>7. 后台线程与 UI 边界</h2>
+<p>本项目铁律：后台线程只写全局结果或线程安全容器，UI 变更只在 WM_TIMER 中完成。注释必须点明这一点。</p>
+<pre><code>// &lt;lang&gt;
+// &lt;zh-CN&gt;后台操作队列实现。进度写入原子变量，UI 轮询读取；
+// 冲突询问通过回调传入（首版默认 OverwriteAll，UI 对话框在后续接入）。
+// 设计依据：design/software/file-operations-contract.md §5。&lt;/zh-CN&gt;
+// &lt;en&gt;Background operation queue. Progress lives in atomics; the UI thread
+// polls it. Design reference: contract §5.&lt;/en&gt;
+// &lt;/lang&gt;</code></pre>
+<h2>8. 反例（不要这样写）</h2>
+<table><thead><tr><th>反例</th><th>问题</th></tr></thead><tbody>
+<tr><td><code>// 获取布局</code></td><td>无设计依据，gate 会失败</td></tr>
+<tr><td><code>&lt;en&gt;</code> 写在 <code>&lt;zh-CN&gt;</code> 前面</td><td>顺序错误，gate 会失败</td></tr>
+<tr><td>中文段只有&quot;实现布局引擎&quot;</td><td>无可追溯标记，gate 会失败</td></tr>
+<tr><td><code>// 由 Documentation Sys 生成</code></td><td>臆造工具链能力，违反 ADR-0007</td></tr>
+<tr><td><code>// W-P4 中实现</code></td><td>工程代号未写全称</td></tr>
+</tbody></table>
+<h2>9. 如何验证自己的注释</h2>
+<pre><code>cd C:\Project\HIA-Dir\prjs\HIA-Dir-Win
+.\scripts\check-comment-profile.ps1        # 单独检查
+.\scripts\build.ps1 -TestOnly              # 构建时自动检查，失败即中止</code></pre>
+<p>gate 输出真实通过/失败列表，不静默兜底。当前结果：25 个源码文件全部通过。</p>
+<hr>
+<p><a href="https://github.com/mandolin/HIA-Dir-Win/blob/main/docs/comment-examples.md">View source Markdown</a> <small>Generated from site/manifest.json as the single source of truth. Do not edit HTML by hand.</small></p>
+</main>
+<footer>HIA-Dir · Chinese-first bilingual project</footer>
+</body>
+</html>

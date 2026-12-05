@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User Guide · HIA-Dir</title>
+<style>
+:root { color-scheme: light; --bg:#f8fafc; --fg:#0f172a; --muted:#64748b;
+        --line:#e2e8f0; --accent:#0d9488; --notice:#fef3c7; }
+body { margin:0; font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;
+        background:var(--bg); color:var(--fg); }
+header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; }
+header h1 { margin:0; font-size:20px; }
+nav a, .langs a { margin:0 10px 0 0; color:var(--accent); text-decoration:none; }
+nav a.active, .langs a.active { font-weight:600; border-bottom:2px solid var(--accent); }
+main { max-width:960px; margin:24px auto; padding:0 20px; }
+.tagline { color:var(--muted); font-size:17px; }
+.notice { background:var(--notice); border-left:4px solid #d97706;
+           padding:10px 14px; margin:16px 0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; }
+th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+th { background:#f1f5f9; }
+pre { background:#0f172a; color:#e2e8f0; padding:14px; overflow:auto; border-radius:6px; }
+code { font-family:Consolas,monospace; }
+blockquote { border-left:4px solid var(--line); margin:12px 0; padding:4px 14px; color:var(--muted); }
+footer { border-top:1px solid var(--line); margin-top:40px; padding:16px 24px;
+          color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HIA-Dir</h1>
+  <nav><a href="index.html">HIA-Dir Home</a>
+<a href="usage.html" class=active>User Guide</a>
+<a href="developer.html">Developer Guide</a>
+<a href="glossary.html">Glossary</a>
+<a href="comment-examples.html">Bilingual Comment Examples</a>
+<a href="walkthrough.html">Documentation Walkthrough</a>
+<a href="site-build.html">Site Build</a></nav>
+  <div class="langs">Language: <a href="../zh-CN/usage.html">zh-CN</a>
+<a href="../en/usage.html" class=active>en</a></div>
+</header>
+<main>
+<div class="notice">The English version of this page is not ready yet. Please refer to the Chinese version; do not mix screenshots or examples across languages.</div>
+<h1>HIA-Dir 使用说明</h1>
+<table><thead><tr><th>字段</th><th>内容</th></tr></thead><tbody>
+<tr><td>适用版本</td><td><code>W-hid-P7</code> 骨架（2026-12-04）</td></tr>
+<tr><td>范围</td><td>只覆盖已实现能力；未实现项在&quot;当前限制&quot;列出</td></tr>
+<tr><td>术语</td><td>见 <code>docs/glossary.md</code></td></tr>
+</tbody></table>
+<h2>1. 启动</h2>
+<p>测试包（含 exe 与快捷键说明）：</p>
+<pre><code>C:\Project\HIA-Dir\prjs\HIA-Dir-Win\dist\hia-dir-test\hia-dir.exe</code></pre>
+<p>或从源码构建后运行：</p>
+<pre><code>cd C:\Project\HIA-Dir\prjs\HIA-Dir-Win
+.\scripts\build.ps1
+.\build\hia-dir.exe</code></pre>
+<p>默认以 <strong>4 窗格（2×2）</strong> 启动。若 exe 所在目录存在 <code>workspace.txt</code>，自动恢复上次保存的布局。</p>
+<p>启动后列表先显示&quot;正在枚举…&quot;，后台枚举完成后自动填充——这是异步加载，不是卡死。</p>
+<h2>2. 学习路径</h2>
+<p>按以下顺序操作，约 5 分钟走通核心能力。</p>
+<h3>第 1 步：认识窗格</h3>
+<ol><li>启动时看到 4 个窗格，每个打开不同目录。</li><li>按 <code>Ctrl+1</code> → <code>Ctrl+2</code> → <code>Ctrl+4</code> → <code>Ctrl+8</code> → <code>Ctrl+6</code>，观察 1/2/4/8/16 窗格。</li><li>按 <code>Ctrl+Tab</code> 移动焦点，蓝色边框标识当前窗格。</li></ol>
+<h3>第 2 步：调整布局</h3>
+<ol><li>把鼠标移到两个窗格之间——分隔条变蓝，光标变双向箭头。</li><li>按住拖动，只改变相邻两个窗格的大小。</li><li>按 <code>Ctrl+G</code> 保存，切到别的布局，按 <code>Ctrl+H</code> 恢复。</li><li>关闭并重启应用，布局自动恢复。</li></ol>
+<h3>第 3 步：显示配置</h3>
+<table><thead><tr><th>按键</th><th>循环内容</th></tr></thead><tbody>
+<tr><td><code>Ctrl+T</code></td><td>目录树：共用 → 每窗格独立 → 不用</td></tr>
+<tr><td><code>Ctrl+S</code></td><td>状态栏：仅全局 → 仅窗格 → 两者</td></tr>
+<tr><td><code>Ctrl+D</code></td><td>主题：浅色 → 深色 → 品牌青</td></tr>
+</tbody></table>
+<h3>第 4 步：检索与比较</h3>
+<ol><li>按 <code>Ctrl+F</code>，输入 <code>md</code>，只有焦点窗格显示匹配项；按 <code>Esc</code> 恢复。</li><li>按 <code>Ctrl+Shift+C</code>，焦点窗格显示与相邻窗格的比较结果（<code>[仅左]</code> / <code>[仅右]</code> / <code>[不同]</code> / <code>[相同]</code>）；按 <code>Esc</code> 恢复。</li><li>按 <code>Ctrl+Shift+F</code> 启动递归搜索（后台执行，完成后切换结果视图）。</li></ol>
+<h3>第 5 步：文件操作</h3>
+<ol><li>鼠标点击选中文件；<code>Ctrl+点击</code> 多选，<code>Shift+点击</code> 范围选择。</li><li><code>Ctrl+C</code> 复制 → 焦点移到另一个窗格 → <code>Ctrl+V</code> 粘贴。</li><li><code>Delete</code> 删除到回收站（可恢复）。</li><li>操作在后台执行，界面保持响应。</li></ol>
+<h2>3. 快捷键总表</h2>
+<table><thead><tr><th>快捷键</th><th>功能</th></tr></thead><tbody>
+<tr><td><code>Ctrl+1</code> / <code>2</code> / <code>4</code> / <code>8</code> / <code>6</code></td><td>1 / 2 / 4 / 8 / 16 窗格</td></tr>
+<tr><td><code>Ctrl+Tab</code> / <code>Ctrl+Shift+Tab</code></td><td>下一个 / 上一个窗格</td></tr>
+<tr><td><code>Ctrl+T</code> / <code>Ctrl+S</code> / <code>Ctrl+D</code></td><td>树模式 / 状态栏 / 主题循环</td></tr>
+<tr><td><code>Ctrl+G</code> / <code>Ctrl+H</code></td><td>保存 / 恢复布局</td></tr>
+<tr><td><code>Ctrl+F</code> / <code>Ctrl+Shift+F</code></td><td>即时过滤 / 递归搜索</td></tr>
+<tr><td><code>Ctrl+Shift+C</code></td><td>与相邻窗格比较</td></tr>
+<tr><td><code>Ctrl+C</code> / <code>Ctrl+X</code> / <code>Ctrl+V</code></td><td>复制 / 剪切 / 粘贴</td></tr>
+<tr><td><code>Delete</code></td><td>删除到回收站</td></tr>
+<tr><td><code>Esc</code></td><td>退出筛选或结果模式</td></tr>
+<tr><td>鼠标左键 / <code>Ctrl+点击</code> / <code>Shift+点击</code></td><td>选中 / 多选 / 范围选择</td></tr>
+<tr><td>拖动分隔条</td><td>调整窗格比例</td></tr>
+</tbody></table>
+<h2>4. 界面元素</h2>
+<p>每个窗格包含：</p>
+<ul><li><strong>标签条</strong>：显示当前目录名</li><li><strong>合并行</strong>：导航按钮（← → ↑） + 路径框 + 视图切换 + 筛选框 + 溢出按钮（⋮）</li><li><strong>文件列表</strong>：只绘制可见行；后台枚举期间显示&quot;正在枚举…&quot;</li><li><strong>目录树</strong>（PerPane 模式）：窗格左侧独立树</li><li><strong>窗格状态栏</strong>（PerPane/Both 模式）：项数、选中数、排序与筛选</li></ul>
+<p>全局状态栏在窗口底部，显示工作区、焦点窗格、操作进度与后台任务。</p>
+<h2>5. 当前限制</h2>
+<table><thead><tr><th>项</th><th>说明</th></tr></thead><tbody>
+<tr><td>冲突策略</td><td>固定为&quot;覆盖&quot;，尚未接选择对话框</td></tr>
+<tr><td>视图切换</td><td>显示但尚未响应点击</td></tr>
+<tr><td>筛选输入</td><td>只响应键盘（<code>Ctrl+F</code>），点击输入框未接</td></tr>
+<tr><td>图标</td><td>占位框，非真实 Shell 图标</td></tr>
+<tr><td>重命名</td><td>函数已实现，未接 <code>F2</code></td></tr>
+<tr><td>过滤性能</td><td>100 万文件首次约 200 ms，之后走缓存</td></tr>
+<tr><td>外部变更刷新</td><td>用 <code>ReadDirectoryChangesW</code>，非 USN Journal</td></tr>
+</tbody></table>
+<p>这些是当前实现边界，不是永久设计。</p>
+<h2>6. 性能说明</h2>
+<table><thead><tr><th>指标</th><th>实测</th></tr></thead><tbody>
+<tr><td>100 万文件枚举</td><td>1.4–1.6 秒（后台执行，不阻塞 UI）</td></tr>
+<tr><td>100 万文件即时过滤</td><td>首次约 200 ms，缓存后 &lt;1 ms</td></tr>
+<tr><td>100 万文件比较</td><td>约 1.2 秒（后台执行）</td></tr>
+<tr><td>1000 文件复制（4 MiB）</td><td>约 4.8 秒，与系统 API 上限持平</td></tr>
+</tbody></table>
+<p>详细证据见外层 WorkZone <code>dev/evidence/W-hid-P7-performance.md</code>。</p>
+<hr>
+<p><a href="https://github.com/mandolin/HIA-Dir-Win/blob/main/docs/usage.md">View source Markdown</a> <small>Generated from site/manifest.json as the single source of truth. Do not edit HTML by hand.</small></p>
+</main>
+<footer>HIA-Dir · Chinese-first bilingual project</footer>
+</body>
+</html>

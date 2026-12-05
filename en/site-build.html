@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site Build · HIA-Dir</title>
+<style>
+:root { color-scheme: light; --bg:#f8fafc; --fg:#0f172a; --muted:#64748b;
+        --line:#e2e8f0; --accent:#0d9488; --notice:#fef3c7; }
+body { margin:0; font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;
+        background:var(--bg); color:var(--fg); }
+header { background:#fff; border-bottom:1px solid var(--line); padding:14px 24px; }
+header h1 { margin:0; font-size:20px; }
+nav a, .langs a { margin:0 10px 0 0; color:var(--accent); text-decoration:none; }
+nav a.active, .langs a.active { font-weight:600; border-bottom:2px solid var(--accent); }
+main { max-width:960px; margin:24px auto; padding:0 20px; }
+.tagline { color:var(--muted); font-size:17px; }
+.notice { background:var(--notice); border-left:4px solid #d97706;
+           padding:10px 14px; margin:16px 0; }
+table { border-collapse:collapse; width:100%; margin:14px 0; }
+th,td { border:1px solid var(--line); padding:6px 10px; text-align:left; }
+th { background:#f1f5f9; }
+pre { background:#0f172a; color:#e2e8f0; padding:14px; overflow:auto; border-radius:6px; }
+code { font-family:Consolas,monospace; }
+blockquote { border-left:4px solid var(--line); margin:12px 0; padding:4px 14px; color:var(--muted); }
+footer { border-top:1px solid var(--line); margin-top:40px; padding:16px 24px;
+          color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HIA-Dir</h1>
+  <nav><a href="index.html">HIA-Dir Home</a>
+<a href="usage.html">User Guide</a>
+<a href="developer.html">Developer Guide</a>
+<a href="glossary.html">Glossary</a>
+<a href="comment-examples.html">Bilingual Comment Examples</a>
+<a href="walkthrough.html">Documentation Walkthrough</a>
+<a href="site-build.html" class=active>Site Build</a></nav>
+  <div class="langs">Language: <a href="../zh-CN/site-build.html">zh-CN</a>
+<a href="../en/site-build.html" class=active>en</a></div>
+</header>
+<main>
+<div class="notice">The English version of this page is not ready yet. Please refer to the Chinese version; do not mix screenshots or examples across languages.</div>
+<h1>站点构建与内容维护</h1>
+<table><thead><tr><th>字段</th><th>内容</th></tr></thead><tbody>
+<tr><td>工作项</td><td><code>W-hid-P11</code></td></tr>
+<tr><td>技术</td><td>Python 3.12 标准库，无 npm 依赖（ADR-0007）</td></tr>
+<tr><td>状态</td><td>本地可构建，<strong>未上线</strong>（<code>W-hid-P12</code> 承接线上复核）</td></tr>
+</tbody></table>
+<h2>1. 构建</h2>
+<pre><code>cd C:\Project\HIA-Dir\prjs\HIA-Dir-Win
+python scripts\build-site.py
+python scripts\check-site-links.py</code></pre>
+<p>产出在 <code>site/dist/</code>：</p>
+<pre><code>site/dist/index.html           → 重定向到 zh-CN/index.html
+site/dist/zh-CN/*.html         → 中文页面（正文来自 docs/）
+site/dist/en/*.html            → 英文页面（正文未翻译时有明确提示）</code></pre>
+<h2>2. 单一来源</h2>
+<table><thead><tr><th>内容</th><th>来源</th><th>说明</th></tr></thead><tbody>
+<tr><td>页面清单、标题、导航</td><td><code>site/manifest.json</code></td><td><strong>路径单一来源</strong>，改一处全站同步</td></tr>
+<tr><td>UI 文案</td><td><code>site/_translations/&lt;lang&gt;.json</code></td><td>只放界面词，不放正文</td></tr>
+<tr><td>正文</td><td><code>docs/*.md</code></td><td>不复制到翻译目录</td></tr>
+<tr><td>样式</td><td><code>scripts/build-site.py</code> 内联</td><td>无外部 CSS 文件</td></tr>
+</tbody></table>
+<p><strong>禁止</strong>：手写 HTML、在翻译目录放正文副本、在多个地方重复导航链接。</p>
+<h2>3. 新增页面</h2>
+<ol><li>在 <code>docs/</code> 写 Markdown 正文。</li><li>在 <code>site/manifest.json</code> 的 <code>pages</code> 加一项：<code>id</code> / <code>source</code> / <code>title</code> / <code>output</code>。</li><li>若新标题需要翻译，两个 <code>_translations/*.json</code> 都加 UI 词（标题本身写在 manifest 的 <code>title</code> 里）。</li><li>跑构建与链接检查。</li></ol>
+<h2>4. 语言规则（ADR-0006）</h2>
+<ul><li>首批 <code>zh-CN</code> 与 <code>en</code>，默认 <code>zh-CN</code>。</li><li>英文页正文尚未完成时，页面顶部显示明确提示，<strong>不假装翻译</strong>，不混用中英截图与示例。</li><li>正文按语言分别维护：未来英文正文放在 <code>docs/en/</code>，并在 manifest 中按语言指定 <code>source</code>。</li><li>文件名与路径是用户数据，不翻译。</li></ul>
+<h2>5. 链接检查</h2>
+<p><code>scripts/check-site-links.py</code> 扫描所有生成页面的 <code>href</code>，排除外部链接与锚点，验证目标文件存在。当前结果：</p>
+<pre><code>pages=12 links_checked=98 missing=0
+all internal links resolve</code></pre>
+<p>这个检查防止 Portal 曾出现的 404 与门禁静默失效。</p>
+<h2>6. 已知限制</h2>
+<table><thead><tr><th>项</th><th>说明</th></tr></thead><tbody>
+<tr><td>未上线</td><td>仅本地产物，<code>W-hid-P12</code> 做线上复核</td></tr>
+<tr><td>英文正文</td><td>全部待补，当前显示提示</td></tr>
+<tr><td>多版本切换</td><td><code>W-hid-P13</code> 调研后定</td></tr>
+<tr><td>Markdown 子集</td><td>只支持标题/表格/列表/代码块/引用/行内格式，复杂 HTML 不支持</td></tr>
+<tr><td>文档生成器</td><td>不存在（ADR-0007），这是站点构建器，不是代码文档生成器</td></tr>
+</tbody></table>
+<hr>
+<p><a href="https://github.com/mandolin/HIA-Dir-Win/blob/main/docs/site-build.md">View source Markdown</a> <small>Generated from site/manifest.json as the single source of truth. Do not edit HTML by hand.</small></p>
+</main>
+<footer>HIA-Dir · Chinese-first bilingual project</footer>
+</body>
+</html>
