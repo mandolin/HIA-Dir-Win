@@ -1,0 +1,27 @@
+{
+  "id": "hid-warm-dark",
+  "name": "暖灰深色",
+  "dark": true,
+  "primitive": {
+    "slate.50": "#fafaf9",
+    "slate.100": "#f1f5f9",
+    "slate.200": "#e2e8f0",
+    "slate.300": "#d6d3d1",
+    "slate.400": "#94a3b8",
+    "slate.500": "#78716c",
+    "slate.600": "#57534e",
+    "slate.700": "#44403c",
+    "slate.800": "#292524",
+    "slate.900": "#1c1917",
+    "blue.400": "#f97316",
+    "blue.500": "#ea580c",
+    "blue.600": "#c2410c",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {
+    "rowHeight": 20,
+    "iconSize": 16
+  }
+}

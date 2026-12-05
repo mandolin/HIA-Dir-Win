@@ -8,6 +8,8 @@
 // </lang>
 #pragma once
 
+#include "layout_tree.h"
+
 #include <cstdint>
 #include <unordered_map>
 #include <string>
@@ -99,5 +101,17 @@ bool ValidateTheme(const Theme& theme);
 // 获取主题时执行校验；失败回退默认主题，并通过 reason 输出诊断。
 // 这是 ADR-0008 T1 的修复入口。
 const Theme& LoadTheme(ThemeId id, std::wstring& reason);
+
+// 受控作用域：单个窗格可覆盖 component token，但不能改 semantic。
+// 这是"窗格/模块局部覆盖"的唯一合法入口（W-hid-P16）。
+struct PaneThemeOverride {
+    PaneId pane_id = 0;
+    std::unordered_map<ComponentToken, Token> component_overrides;
+};
+
+// 取窗格实际使用的 component 颜色：先查局部覆盖，再回主题默认值。
+Color PaneComponentColor(const Theme& theme,
+                         const PaneThemeOverride* override,
+                         ComponentToken token) noexcept;
 
 } // namespace hid

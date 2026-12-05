@@ -128,6 +128,16 @@ scripts/
 
 性能与交接见私有 WorkZone `dev/evidence/W-hid-P7-performance.md` 与 `dev/plans/handover.md`。
 
+## 主题包与作用域
+
+`src/ui/theme_pack.cpp`：主题包加载器。`theme.json` 只允许 `primitive`/`metric`，出现 `semantic` 字段即拒绝加载并给出诊断（ADR-0008 可信来源规则）。极简 JSON 解析器内置，无第三方依赖。
+
+`src/ui/theme.h` 的 `PaneThemeOverride` 是窗格局部覆盖的唯一合法入口：只能覆盖 component token，且必须经 semantic 解析，不直接改原生控件主题。
+
+皮肤候选 6 套（3 内置 + 3 主题包），详见 `docs/theme-packs.md`。生成脚本 `scripts/generate-skins.py`。
+
+测试：`tests/theme_pack_test.exe`（可信来源 + 6 套加载）、`tests/theme_test.exe`（组件层 + 作用域）。
+
 ## 视觉验证
 
 D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏幕 DC + BitBlt 抓取。窗口按**类名 `HIA-Dir-Window`** 精确匹配——标题含 "HIA-Dir" 会误匹配到 VS Code。

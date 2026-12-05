@@ -199,4 +199,16 @@ const Theme& LoadTheme(ThemeId id, std::wstring& reason) {
     return BuiltinTheme(ThemeId::Light);
 }
 
+Color PaneComponentColor(const Theme& theme,
+                         const PaneThemeOverride* override,
+                         ComponentToken token) noexcept {
+    if (override) {
+        const auto it = override->component_overrides.find(token);
+        if (it != override->component_overrides.end()) {
+            return TokenColor(theme, it->second);
+        }
+    }
+    return ComponentColor(theme, token);
+}
+
 } // namespace hid

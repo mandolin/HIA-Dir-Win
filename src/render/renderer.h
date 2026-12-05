@@ -47,7 +47,8 @@ public:
               ThemeId theme,
               TreeMode tree_mode,
               StatusBarMode status_mode,
-              std::size_t hovered_splitter_index = static_cast<std::size_t>(-1));
+              std::size_t hovered_splitter_index = static_cast<std::size_t>(-1),
+              const std::unordered_map<PaneId, PaneThemeOverride>* overrides = nullptr);
 
 private:
     HWND hwnd_ = nullptr;
@@ -78,14 +79,16 @@ private:
                   TreeMode tree_mode,
                   StatusBarMode status_mode,
                   std::size_t& splitter_index,
-                  std::size_t hovered_splitter_index);
+                  std::size_t hovered_splitter_index,
+                  const std::unordered_map<PaneId, PaneThemeOverride>* overrides);
 
     void DrawPane(const PaneRenderData& data,
                   D2D1_RECT_F bounds,
                   bool focused,
                   const Theme& theme,
                   TreeMode tree_mode,
-                  StatusBarMode status_mode);
+                  StatusBarMode status_mode,
+                  const PaneThemeOverride* pane_override);
 
     void DrawText(const std::wstring& text, D2D1_RECT_F bounds, Color color);
 };

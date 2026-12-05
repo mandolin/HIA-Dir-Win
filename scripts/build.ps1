@@ -94,6 +94,19 @@ $themeExe = Invoke-Cl @(
 & $themeExe
 if ($LASTEXITCODE -ne 0) { throw 'theme validation tests failed' }
 
+Write-Output '=== theme pack tests ==='
+$packExe = Invoke-Cl @(
+    (Join-Path $src 'ui\theme.cpp'),
+    (Join-Path $src 'ui\theme_pack.cpp'),
+    (Join-Path $tests 'theme_pack_test.cpp')
+) 'theme_pack_test.exe' @()
+# 主题包测试用相对路径读取 theme-packs/*.json，必须切到仓库根运行。
+Push-Location $repo
+& $packExe
+$packCode = $LASTEXITCODE
+Pop-Location
+if ($packCode -ne 0) { throw 'theme pack tests failed' }
+
 Write-Output '=== search and compare tests ==='
 $searchExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),

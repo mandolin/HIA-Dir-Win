@@ -87,6 +87,23 @@ int main() {
     check(BuiltinTheme(ThemeId::Light).primitives.count("slate.900") == 1,
           "primitive color names remain allowed");
 
+    // 受控作用域（W-hid-P16）：窗格局部覆盖 component，不改 semantic。
+    const auto& base = BuiltinTheme(ThemeId::Light);
+    const Color default_border = ComponentColor(base, ComponentToken::PaneBorder);
+    PaneThemeOverride override;
+    override.pane_id = 1;
+    override.component_overrides[ComponentToken::PaneBorder] = Token::AccentDefault;
+    const Color overridden = PaneComponentColor(base, &override, ComponentToken::PaneBorder);
+    check(overridden != default_border, "pane override changes component color");
+    check(overridden == TokenColor(base, Token::AccentDefault),
+          "pane override resolves through semantic token");
+    check(PaneComponentColor(base, nullptr, ComponentToken::PaneBorder) == default_border,
+          "no override returns theme default");
+    // 未被覆盖的 component 不受影响。
+    check(PaneComponentColor(base, &override, ComponentToken::TabActiveBackground) ==
+              ComponentColor(base, ComponentToken::TabActiveBackground),
+          "uncovered component unaffected");
+
     std::printf("\nfailures=%d\n", failures);
     return failures == 0 ? 0 : 1;
 }

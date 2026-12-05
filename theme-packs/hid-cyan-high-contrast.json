@@ -1,0 +1,27 @@
+{
+  "id": "hid-cyan-high-contrast",
+  "name": "青蓝高对比",
+  "dark": true,
+  "primitive": {
+    "slate.50": "#ecfeff",
+    "slate.100": "#f1f5f9",
+    "slate.200": "#e2e8f0",
+    "slate.300": "#a5f3fc",
+    "slate.400": "#94a3b8",
+    "slate.500": "#67e8f9",
+    "slate.600": "#475569",
+    "slate.700": "#1e3a44",
+    "slate.800": "#0b1a22",
+    "slate.900": "#050f14",
+    "blue.400": "#67e8f9",
+    "blue.500": "#22d3ee",
+    "blue.600": "#06b6d4",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {
+    "rowHeight": 21,
+    "iconSize": 17
+  }
+}

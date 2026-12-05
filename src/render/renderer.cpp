@@ -77,7 +77,8 @@ void Renderer::Draw(const LayoutTree& layout,
                     ThemeId theme_id,
                     TreeMode tree_mode,
                     StatusBarMode status_mode,
-                    std::size_t hovered_splitter_index) {
+                    std::size_t hovered_splitter_index,
+                    const std::unordered_map<PaneId, PaneThemeOverride>* overrides) {
     if (!factory_) return;
 
     if (!target_) {
@@ -117,7 +118,7 @@ void Renderer::Draw(const LayoutTree& layout,
 
     std::size_t splitter_index = 0;
     DrawNode(layout.root(), bounds, panes, focused_pane, theme, tree_mode,
-             status_mode, splitter_index, hovered_splitter_index);
+             status_mode, splitter_index, hovered_splitter_index, overrides);
 
     target_->EndDraw();
 }
@@ -130,14 +131,20 @@ void Renderer::DrawNode(const LayoutNode* node,
                         TreeMode tree_mode,
                         StatusBarMode status_mode,
                         std::size_t& splitter_index,
-                        std::size_t hovered_splitter_index) {
+                        std::size_t hovered_splitter_index,
+                        const std::unordered_map<PaneId, PaneThemeOverride>* overrides) {
     if (!node) return;
 
     if (node->is_pane()) {
         const auto it = panes.find(node->pane_id);
         if (it != panes.end()) {
+            const PaneThemeOverride* pane_override = nullptr;
+            if (overrides) {
+                const auto oit = overrides->find(node->pane_id);
+                if (oit != overrides->end()) pane_override = &oit->second;
+            }
             DrawPane(it->second, bounds, node->pane_id == focused_pane,
-                     theme, tree_mode, status_mode);
+                     theme, tree_mode, status_mode, pane_override);
         }
         return;
     }
@@ -153,11 +160,11 @@ void Renderer::DrawNode(const LayoutNode* node,
         DrawNode(node->children[0].get(),
                  {bounds.left, bounds.top, split_x, bounds.bottom},
                  panes, focused_pane, theme, tree_mode, status_mode,
-                 splitter_index, hovered_splitter_index);
+                 splitter_index, hovered_splitter_index, overrides);
         DrawNode(node->children[1].get(),
                  {split_x + kSplitter, bounds.top, bounds.right, bounds.bottom},
                  panes, focused_pane, theme, tree_mode, status_mode,
-                 splitter_index, hovered_splitter_index);
+                 splitter_index, hovered_splitter_index, overrides);
 
         // 可见线居中于 2px 空隙。hover 时向两侧各扩 1px。
         const float line_x = hovered ? split_x - 1.0f : split_x;
@@ -171,11 +178,11 @@ void Renderer::DrawNode(const LayoutNode* node,
         DrawNode(node->children[0].get(),
                  {bounds.left, bounds.top, bounds.right, split_y},
                  panes, focused_pane, theme, tree_mode, status_mode,
-                 splitter_index, hovered_splitter_index);
+                 splitter_index, hovered_splitter_index, overrides);
         DrawNode(node->children[1].get(),
                  {bounds.left, split_y + kSplitter, bounds.right, bounds.bottom},
                  panes, focused_pane, theme, tree_mode, status_mode,
-                 splitter_index, hovered_splitter_index);
+                 splitter_index, hovered_splitter_index, overrides);
 
         const float line_y = hovered ? split_y - 1.0f : split_y;
         const float line_h = hovered ? 4.0f : 2.0f;
@@ -191,12 +198,14 @@ void Renderer::DrawPane(const PaneRenderData& data,
                         bool focused,
                         const Theme& theme,
                         TreeMode tree_mode,
-                        StatusBarMode status_mode) {
+                        StatusBarMode status_mode,
+                        const PaneThemeOverride* pane_override) {
     // 树三态的绘制将在 W-hid-P4 后续提交中接入；当前仅绘制列表。
     (void)tree_mode;
     const auto& metrics = theme.metrics;
     const Color border = focused ? TokenColor(theme, Token::FocusRing)
-                                 : ComponentColor(theme, ComponentToken::PaneBorder);
+                                 : PaneComponentColor(theme, pane_override,
+                                                      ComponentToken::PaneBorder);
 
     // 窗格背景与边框。
     brush_->SetColor(ToD2D(TokenColor(theme, Token::SurfaceBase)));
