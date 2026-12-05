@@ -21,10 +21,35 @@ $out = Join-Path $repo 'build'
 $src = Join-Path $repo 'src'
 $tests = Join-Path $repo 'tests'
 
-$vctools = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207'
-$sdkRoot = 'C:\Program Files (x86)\Windows Kits\10'
-$sdkVer = '10.0.26100.0'
+# 动态定位 MSVC 与 Windows SDK：本机与 GitHub Runner 的版本不同，
+# 硬编码版本号会让 CI 找不到 cl（W-hid-P20 实测失败）。
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$vsInstall = $null
+if (Test-Path -LiteralPath $vswhere) {
+    $vsInstall = & $vswhere -latest -products * `
+        -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+        -property installationPath
+}
+if (-not $vsInstall) {
+    # 本机仅有 BuildTools 时 vswhere 仍可返回该路径；失败则给出明确诊断。
+    throw 'MSVC toolchain not found (vswhere returned no installation)'
+}
+$msvcRoot = Join-Path $vsInstall 'VC\Tools\MSVC'
+$versions = @(Get-ChildItem -LiteralPath $msvcRoot -Directory |
+              Sort-Object Name -Descending)
+if ($versions.Count -eq 0) { throw "no MSVC toolset under $msvcRoot" }
+$vctools = $versions[0].FullName
 
+$sdkRoot = 'C:\Program Files (x86)\Windows Kits\10'
+$sdkInclude = Join-Path $sdkRoot 'Include'
+if (-not (Test-Path -LiteralPath $sdkInclude)) { throw "Windows SDK not found at $sdkRoot" }
+$sdkVersions = @(Get-ChildItem -LiteralPath $sdkInclude -Directory |
+                 Where-Object { $_.Name -match '^10\.0\.' } |
+                 Sort-Object Name -Descending)
+if ($sdkVersions.Count -eq 0) { throw "no Windows SDK 10.x under $sdkInclude" }
+$sdkVer = $sdkVersions[0].Name
+
+Write-Output "toolchain: msvc=$($versions[0].Name) sdk=$sdkVer"
 $env:INCLUDE = "$vctools\include;$sdkRoot\Include\$sdkVer\ucrt;$sdkRoot\Include\$sdkVer\um;$sdkRoot\Include\$sdkVer\shared"
 $env:LIB = "$vctools\lib\x64;$sdkRoot\Lib\$sdkVer\ucrt\x64;$sdkRoot\Lib\$sdkVer\um\x64"
 $env:PATH = "$vctools\bin\Hostx64\x64;$env:PATH"
