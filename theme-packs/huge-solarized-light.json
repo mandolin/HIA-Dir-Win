@@ -1,0 +1,24 @@
+{
+  "id": "huge-solarized-light",
+  "name": "Solarized 浅色",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#fdf6e3",
+    "slate.100": "#eee8d5",
+    "slate.200": "#e3dcc3",
+    "slate.900": "#586e75",
+    "slate.600": "#657b83",
+    "slate.400": "#93a1a1",
+    "slate.500": "#d8cfae",
+    "slate.700": "#e6dcc0",
+    "slate.300": "#657b83",
+    "slate.800": "#586e75",
+    "blue.500": "#1f6fa8",
+    "blue.400": "#e3dcc3",
+    "blue.600": "#e3dcc3",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

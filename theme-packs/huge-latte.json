@@ -1,0 +1,24 @@
+{
+  "id": "huge-latte",
+  "name": "Catppuccin Latte",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#eff1f5",
+    "slate.100": "#e6e9ef",
+    "slate.200": "#dce0e8",
+    "slate.900": "#4c4f69",
+    "slate.600": "#6c6f85",
+    "slate.400": "#9ca0b0",
+    "slate.500": "#ccd0da",
+    "slate.700": "#dce0e8",
+    "slate.300": "#6c6f85",
+    "slate.800": "#4c4f69",
+    "blue.500": "#1660d8",
+    "blue.400": "#ccd8f5",
+    "blue.600": "#ccd8f5",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

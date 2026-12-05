@@ -1,0 +1,24 @@
+{
+  "id": "huge-github-dark",
+  "name": "GitHub 深色",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#0d1117",
+    "slate.800": "#161b22",
+    "slate.700": "#21262d",
+    "slate.50": "#e6edf3",
+    "slate.300": "#9198a1",
+    "slate.500": "#6e7681",
+    "slate.400": "#30363d",
+    "slate.200": "#21262d",
+    "slate.100": "#161b22",
+    "slate.600": "#9198a1",
+    "blue.500": "#4493f8",
+    "blue.400": "#1f3a5f",
+    "blue.600": "#1f3a5f",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

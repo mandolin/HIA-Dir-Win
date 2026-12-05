@@ -1,0 +1,24 @@
+{
+  "id": "huge-solarized-dark",
+  "name": "Solarized 深色",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#002b36",
+    "slate.800": "#073642",
+    "slate.700": "#0b4453",
+    "slate.50": "#93a1a1",
+    "slate.300": "#839496",
+    "slate.500": "#657b83",
+    "slate.400": "#0b4453",
+    "slate.200": "#073642",
+    "slate.100": "#073642",
+    "slate.600": "#839496",
+    "blue.500": "#4aa8de",
+    "blue.400": "#0d5064",
+    "blue.600": "#0d5064",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

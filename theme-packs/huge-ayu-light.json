@@ -1,0 +1,24 @@
+{
+  "id": "huge-ayu-light",
+  "name": "Ayu 浅色",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#fafafa",
+    "slate.100": "#f0f0f0",
+    "slate.200": "#e6e6e6",
+    "slate.900": "#5c6166",
+    "slate.600": "#787b80",
+    "slate.400": "#a0a3a8",
+    "slate.500": "#c8c8c8",
+    "slate.700": "#dedede",
+    "slate.300": "#787b80",
+    "slate.800": "#5c6166",
+    "blue.500": "#b3541a",
+    "blue.400": "#f5e0d0",
+    "blue.600": "#f5e0d0",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

@@ -1,0 +1,24 @@
+{
+  "id": "huge-nord",
+  "name": "Nord",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#2e3440",
+    "slate.800": "#343b48",
+    "slate.700": "#3b4252",
+    "slate.50": "#eceff4",
+    "slate.300": "#d8dee9",
+    "slate.500": "#8f9bab",
+    "slate.400": "#434c5e",
+    "slate.200": "#3b4252",
+    "slate.100": "#343b48",
+    "slate.600": "#d8dee9",
+    "blue.500": "#88c0d0",
+    "blue.400": "#434c5e",
+    "blue.600": "#434c5e",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

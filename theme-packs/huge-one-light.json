@@ -1,0 +1,24 @@
+{
+  "id": "huge-one-light",
+  "name": "One 浅色",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#fafafa",
+    "slate.100": "#f0f0f1",
+    "slate.200": "#e5e5e6",
+    "slate.900": "#383a42",
+    "slate.600": "#696c77",
+    "slate.400": "#a0a1a7",
+    "slate.500": "#c9c9ca",
+    "slate.700": "#dcdcdd",
+    "slate.300": "#696c77",
+    "slate.800": "#383a42",
+    "blue.500": "#1a5fd0",
+    "blue.400": "#dbe6fb",
+    "blue.600": "#dbe6fb",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

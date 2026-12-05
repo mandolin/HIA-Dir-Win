@@ -72,21 +72,10 @@ int main() {
     // 内置主题数量（当前 3 套）。
     check(BuiltinThemePackCount() == 3, "builtin theme pack count");
 
-    // 扩展皮肤候选：3 套主题包必须能通过校验（合计 6 套皮肤）。
-    // 测试从源码内嵌 JSON 验证，避免依赖运行目录。
-    const char* packs[] = {
-        "hid-high-contrast-light.json",
-        "hid-warm-dark.json",
-        "hid-cyan-high-contrast.json",
-    };
-    for (const auto* pack : packs) {
-        const auto path = std::wstring(L"theme-packs/") + std::wstring(pack, pack + std::strlen(pack));
-        auto loaded = LoadThemePack(path);
-        check(loaded.loaded, "extended skin pack loads");
-        if (!loaded.loaded) {
-            std::wprintf(L"  diagnostic: %ls\n", loaded.diagnostic.c_str());
-        }
-    }
+    // 扩展皮肤来自 HIA HugeRTE，18 套完整加载见 huge_skins_test.exe。
+    // 这里只验证一套代表性主题包的加载路径。
+    auto loaded = LoadThemePack(L"theme-packs/huge-nord.json");
+    check(loaded.loaded, "HugeRTE skin pack loads");
 
     std::printf("\nfailures=%d\n", failures);
     return failures == 0 ? 0 : 1;

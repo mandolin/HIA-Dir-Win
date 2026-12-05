@@ -1,0 +1,24 @@
+{
+  "id": "huge-gruvbox-light",
+  "name": "Gruvbox 浅色",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#fbf1c7",
+    "slate.100": "#f2e5bc",
+    "slate.200": "#ebdbb2",
+    "slate.900": "#3c3836",
+    "slate.600": "#504945",
+    "slate.400": "#928374",
+    "slate.500": "#d5c4a1",
+    "slate.700": "#e0cfa8",
+    "slate.300": "#504945",
+    "slate.800": "#3c3836",
+    "blue.500": "#af3a03",
+    "blue.400": "#f0d9a8",
+    "blue.600": "#f0d9a8",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

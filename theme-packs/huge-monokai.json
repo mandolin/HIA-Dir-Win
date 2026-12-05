@@ -1,0 +1,24 @@
+{
+  "id": "huge-monokai",
+  "name": "Monokai",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#272822",
+    "slate.800": "#2e2f28",
+    "slate.700": "#3a3b32",
+    "slate.50": "#f8f8f2",
+    "slate.300": "#c5c5bd",
+    "slate.500": "#96968e",
+    "slate.400": "#49483e",
+    "slate.200": "#3a3b32",
+    "slate.100": "#2e2f28",
+    "slate.600": "#c5c5bd",
+    "blue.500": "#f56b8b",
+    "blue.400": "#49483e",
+    "blue.600": "#49483e",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

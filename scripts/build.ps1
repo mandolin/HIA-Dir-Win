@@ -107,6 +107,18 @@ $packCode = $LASTEXITCODE
 Pop-Location
 if ($packCode -ne 0) { throw 'theme pack tests failed' }
 
+Write-Output '=== HugeRTE skin tests ==='
+$hugeExe = Invoke-Cl @(
+    (Join-Path $src 'ui\theme.cpp'),
+    (Join-Path $src 'ui\theme_pack.cpp'),
+    (Join-Path $tests 'huge_skins_test.cpp')
+) 'huge_skins_test.exe' @()
+Push-Location $repo
+& $hugeExe
+$hugeCode = $LASTEXITCODE
+Pop-Location
+if ($hugeCode -ne 0) { throw 'HugeRTE skin tests failed' }
+
 Write-Output '=== search and compare tests ==='
 $searchExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),

@@ -1,0 +1,24 @@
+{
+  "id": "huge-dracula",
+  "name": "Dracula",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#282a36",
+    "slate.800": "#2f3140",
+    "slate.700": "#363849",
+    "slate.50": "#f8f8f2",
+    "slate.300": "#c8c8d0",
+    "slate.500": "#9b9bac",
+    "slate.400": "#44475a",
+    "slate.200": "#3a3c4d",
+    "slate.100": "#2f3140",
+    "slate.600": "#c8c8d0",
+    "blue.500": "#bd93f9",
+    "blue.400": "#44475a",
+    "blue.600": "#44475a",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

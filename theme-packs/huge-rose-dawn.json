@@ -1,0 +1,24 @@
+{
+  "id": "huge-rose-dawn",
+  "name": "Rosé Pine Dawn",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#faf4ed",
+    "slate.100": "#f2e9e1",
+    "slate.200": "#f4ede8",
+    "slate.900": "#575279",
+    "slate.600": "#797593",
+    "slate.400": "#9893a5",
+    "slate.500": "#dfdad9",
+    "slate.700": "#f0e9e3",
+    "slate.300": "#797593",
+    "slate.800": "#575279",
+    "blue.500": "#286983",
+    "blue.400": "#e4dfe8",
+    "blue.600": "#e4dfe8",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

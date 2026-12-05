@@ -1,0 +1,24 @@
+{
+  "id": "huge-one-dark",
+  "name": "One Dark",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#282c34",
+    "slate.800": "#2f333d",
+    "slate.700": "#353b45",
+    "slate.50": "#abb2bf",
+    "slate.300": "#8b929e",
+    "slate.500": "#6b727e",
+    "slate.400": "#3e4451",
+    "slate.200": "#353b45",
+    "slate.100": "#2f333d",
+    "slate.600": "#8b929e",
+    "blue.500": "#61afef",
+    "blue.400": "#3e4451",
+    "blue.600": "#3e4451",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

@@ -1,0 +1,24 @@
+{
+  "id": "huge-dark",
+  "name": "深色 · VS Code",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#1e1e1e",
+    "slate.800": "#252526",
+    "slate.700": "#2d2d30",
+    "slate.50": "#d4d4d4",
+    "slate.300": "#a8a8a8",
+    "slate.500": "#808080",
+    "slate.400": "#3c3c3c",
+    "slate.200": "#333333",
+    "slate.100": "#252526",
+    "slate.600": "#a8a8a8",
+    "blue.500": "#4daafc",
+    "blue.400": "#264f78",
+    "blue.600": "#264f78",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

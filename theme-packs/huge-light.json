@@ -1,0 +1,24 @@
+{
+  "id": "huge-light",
+  "name": "浅色（默认）",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#f5f7f8",
+    "slate.100": "#ffffff",
+    "slate.200": "#e9eef1",
+    "slate.900": "#15202b",
+    "slate.600": "#425466",
+    "slate.400": "#7d939f",
+    "slate.500": "#b8c7ce",
+    "slate.700": "#d4dde1",
+    "slate.300": "#425466",
+    "slate.800": "#15202b",
+    "blue.500": "#034661",
+    "blue.400": "#e1fdf9",
+    "blue.600": "#e1fdf9",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

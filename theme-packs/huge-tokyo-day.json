@@ -1,0 +1,24 @@
+{
+  "id": "huge-tokyo-day",
+  "name": "Tokyo Night Day",
+  "dark": false,
+  "primitive": {
+    "slate.50": "#e1e2e7",
+    "slate.100": "#d7d8e3",
+    "slate.200": "#cdd0dd",
+    "slate.900": "#3760bf",
+    "slate.600": "#6172b0",
+    "slate.400": "#8990b8",
+    "slate.500": "#b8bcd0",
+    "slate.700": "#cdd0dd",
+    "slate.300": "#6172b0",
+    "slate.800": "#3760bf",
+    "blue.500": "#1a5cbf",
+    "blue.400": "#c3d0ee",
+    "blue.600": "#c3d0ee",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

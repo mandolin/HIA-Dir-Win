@@ -1,0 +1,24 @@
+{
+  "id": "huge-dimmed",
+  "name": "Dimmed 低对比",
+  "dark": true,
+  "primitive": {
+    "slate.900": "#22272e",
+    "slate.800": "#2d333b",
+    "slate.700": "#373e47",
+    "slate.50": "#adbac7",
+    "slate.300": "#909dab",
+    "slate.500": "#768390",
+    "slate.400": "#444c56",
+    "slate.200": "#373e47",
+    "slate.100": "#2d333b",
+    "slate.600": "#909dab",
+    "blue.500": "#539bf5",
+    "blue.400": "#2d4a6b",
+    "blue.600": "#2d4a6b",
+    "red.500": "#ef4444",
+    "amber.500": "#f59e0b",
+    "green.500": "#22c55e"
+  },
+  "metric": {}
+}

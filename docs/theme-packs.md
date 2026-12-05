@@ -48,20 +48,38 @@ if (!result.loaded) {
 
 失败时返回 `diagnostic` 并回退默认主题。
 
-## 3. 六套皮肤清单
+## 3. 内置皮肤清单（对齐 HIA HugeRTE）
 
-| # | 主题 | 来源 | dark | 校验 | metric 特点 |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 浅色 | 内置 | 否 | 通过 | 默认 |
-| 2 | 深色 | 内置 | 是 | 通过 | 默认 |
-| 3 | 品牌青 | 内置 | 是 | 通过 | 默认 |
-| 4 | 高对比浅色 | `hid-high-contrast-light.json` | 否 | 通过 | 行高 22、图标 18 |
-| 5 | 暖灰深色 | `hid-warm-dark.json` | 是 | 通过 | 默认 |
-| 6 | 青蓝高对比 | `hid-cyan-high-contrast.json` | 是 | 通过 | 行高 21、图标 17 |
+用户要求直接套用 HIA HugeRTE 的内置皮肤。来源：`mandolin/HIA-HugeRTE-Tauri` 的 `src/ui/themes.ts`（2026-12-05 读取），共 18 套（10 浅色 / 8 深色），另有 `system` 跟随系统档位——那是解析规则而非一套皮肤，本项目后续周期承接。
 
-内置 3 套用 `Ctrl+D` 循环；主题包 3 套通过 `LoadThemePack()` 加载（UI 切换入口留后续周期）。
+| # | id | 显示名 | dark |
+| --- | --- | --- | --- |
+| 1 | `huge-light` | 浅色（默认） | 否 |
+| 2 | `huge-dark` | 深色 · VS Code | 是 |
+| 3 | `huge-github-light` | GitHub 浅色 | 否 |
+| 4 | `huge-github-dark` | GitHub 深色 | 是 |
+| 5 | `huge-solarized-light` | Solarized 浅色 | 否 |
+| 6 | `huge-solarized-dark` | Solarized 深色 | 是 |
+| 7 | `huge-nord` | Nord | 是 |
+| 8 | `huge-dracula` | Dracula | 是 |
+| 9 | `huge-one-dark` | One Dark | 是 |
+| 10 | `huge-monokai` | Monokai | 是 |
+| 11 | `huge-dimmed` | Dimmed 低对比 | 是 |
+| 12 | `huge-one-light` | One 浅色 | 否 |
+| 13 | `huge-gruvbox-light` | Gruvbox 浅色 | 否 |
+| 14 | `huge-latte` | Catppuccin Latte | 否 |
+| 15 | `huge-rose-dawn` | Rosé Pine Dawn | 否 |
+| 16 | `huge-quiet` | Quiet Light | 否 |
+| 17 | `huge-tokyo-day` | Tokyo Night Day | 否 |
+| 18 | `huge-ayu-light` | Ayu 浅色 | 否 |
 
-**生成方式**：`python scripts/generate-skins.py` 从内置色板派生主题包。
+**映射规则**：HugeRTE 每套只定义 12 个基础 token，其余靠 CSS `color-mix()` 派生。本项目是 C++ D2D，没有 CSS 派生能力，因此把它的 10 个核心色值按明暗分别映射到本项目的 `slate.*` / `blue.*` primitive 名，缺项从相邻 token 派生。`red/amber/green` 状态色沿用本项目值。
+
+**校验**：18 套全部通过 `ValidateThemeDetailed()`（`tests/huge_skins_test.exe`，18/18）。HugeRTE 在它的环境实测 WCAG AA ≥4.5；本项目按 ADR-0008 的门槛（正文 4.5:1、焦点环 3:1）独立复验通过。
+
+**生成方式**：`python scripts/generate-skins.py`。色值表逐条转录自上游 `themes.ts`，改动上游时需同步此脚本并重新生成。
+
+**当前 UI 入口**：`Ctrl+D` 仍循环 3 套内置基线主题；18 套主题包通过 `LoadThemePack()` 加载，UI 切换入口留后续周期。
 
 ## 4. 作用域规则
 
@@ -103,4 +121,4 @@ cd C:\Project\HIA-Dir\prjs\HIA-Dir-Win
 .\build\theme_test.exe        # 组件层 + 作用域规则
 ```
 
-当前结果：主题包测试 14/14 通过，主题测试全部通过。
+当前结果：主题包测试全过，18 套皮肤加载 18/18，主题测试全部通过。
