@@ -86,6 +86,14 @@ $hitExe = Invoke-Cl @(
 & $hitExe
 if ($LASTEXITCODE -ne 0) { throw 'hit test failed' }
 
+Write-Output '=== theme validation tests ==='
+$themeExe = Invoke-Cl @(
+    (Join-Path $src 'ui\theme.cpp'),
+    (Join-Path $tests 'theme_test.cpp')
+) 'theme_test.exe' @()
+& $themeExe
+if ($LASTEXITCODE -ne 0) { throw 'theme validation tests failed' }
+
 Write-Output '=== search and compare tests ==='
 $searchExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),
