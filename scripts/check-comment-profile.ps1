@@ -7,6 +7,7 @@
 param([string]$Root = (Split-Path -Parent $PSScriptRoot))
 
 $ErrorActionPreference = 'Stop'
+$script:skipReported = $false
 $srcDir = Join-Path $Root 'src'
 $files = Get-ChildItem -LiteralPath $srcDir -Recurse -File |
     Where-Object { $_.Extension -in @('.cpp', '.h', '.hpp') } |
@@ -42,17 +43,27 @@ foreach ($file in $files) {
         }
 
         # 代码仓位于 <WorkZone>/prjs/HIA-Dir-Win，设计文档与 ADR 在 WorkZone 根。
+        # CI 只 checkout 公开代码仓，没有 WorkZone：此时跳过引用存在性检查并
+        # 明确输出 SKIP，不伪装成"全部通过"。本地 L0/L2 仍完整检查。
         $workZone = Split-Path -Parent (Split-Path -Parent $Root)
-        foreach ($match in [regex]::Matches($zhText, 'design/[\w\-./]+\.md')) {
-            $target = Join-Path $workZone $match.Value
-            if (-not (Test-Path -LiteralPath $target)) {
-                $reasons += "design reference not found: $($match.Value)"
+        $hasWorkZone = Test-Path -LiteralPath (Join-Path $workZone 'design')
+        if (-not $hasWorkZone) {
+            if (-not $script:skipReported) {
+                Write-Output 'SKIP reference-existence: WorkZone not available (CI checkout)'
+                $script:skipReported = $true
             }
-        }
-        foreach ($match in [regex]::Matches($zhText, 'ADR-(\d{4})')) {
-            $found = Get-ChildItem -LiteralPath (Join-Path $workZone 'dev\adr') -Filter "ADR-$($match.Groups[1].Value)-*.md" -ErrorAction SilentlyContinue
-            if (-not $found) {
-                $reasons += "ADR reference not found: $($match.Value)"
+        } else {
+            foreach ($match in [regex]::Matches($zhText, 'design/[\w\-./]+\.md')) {
+                $target = Join-Path $workZone $match.Value
+                if (-not (Test-Path -LiteralPath $target)) {
+                    $reasons += "design reference not found: $($match.Value)"
+                }
+            }
+            foreach ($match in [regex]::Matches($zhText, 'ADR-(\d{4})')) {
+                $found = Get-ChildItem -LiteralPath (Join-Path $workZone 'dev\adr') -Filter "ADR-$($match.Groups[1].Value)-*.md" -ErrorAction SilentlyContinue
+                if (-not $found) {
+                    $reasons += "ADR reference not found: $($match.Value)"
+                }
             }
         }
     }

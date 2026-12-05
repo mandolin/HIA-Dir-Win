@@ -1,0 +1,52 @@
+# <lang>
+# <zh-CN>CI 门禁：在 Windows Runner 上运行 L0/L1 与负向证明。
+# L2 发布硬门禁不在 PR 阶段自动运行（性能证据需人工复核）。
+# 设计依据：C-hid-P4 共同目标 §2–§3、W-hid-P20。</zh-CN>
+# <en>CI gate: L0/L1 and negative proofs on a Windows runner.</en>
+# </lang>
+name: HIA-Dir Gates
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  l0-l1:
+    name: L0 static + L1 commit gate
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: L0 static checks
+        shell: pwsh
+        run: ./scripts/run-gate.ps1 -Level L0
+
+      - name: L1 build and tests
+        shell: pwsh
+        run: ./scripts/run-gate.ps1 -Level L1
+
+  negative-proofs:
+    name: Gate negative proofs
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Inject known-bad samples and assert gates fail
+        shell: pwsh
+        run: python ./scripts/negative-gate-tests.py

@@ -35,6 +35,13 @@ def main() -> int:
     for item in missing:
         print(f"MISSING {item}")
 
+    # 没有产物时不能当作通过：0 页 0 链接的"全通过"是假阳性。
+    if not pages:
+        print(f"NO PAGES: 站点产物不存在，请先运行 scripts/build-site.py")
+        return 1
+    if checked == 0:
+        print(f"NO LINKS: 页面内没有可检查的链接，疑似产物不完整")
+        return 1
     if missing:
         return 1
     print("all internal links resolve")
