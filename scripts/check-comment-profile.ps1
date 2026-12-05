@@ -34,10 +34,26 @@ foreach ($file in $files) {
     }
 
     # 中文段必须含可追溯标记：design/、ADR-、W-hid- 或契约关键词。
+    # 同时检查 design/... 引用指向的文档真实存在（代码→文档链接可用性）。
     if ($zhLine -and $enLine) {
         $zhText = ($lines[($zhLine - 1)..($enLine - 2)] -join ' ')
         if ($zhText -notmatch 'design/|ADR-|W-hid-|契约|设计依据') {
             $reasons += 'no traceable design reference in zh-CN block'
+        }
+
+        # 代码仓位于 <WorkZone>/prjs/HIA-Dir-Win，设计文档与 ADR 在 WorkZone 根。
+        $workZone = Split-Path -Parent (Split-Path -Parent $Root)
+        foreach ($match in [regex]::Matches($zhText, 'design/[\w\-./]+\.md')) {
+            $target = Join-Path $workZone $match.Value
+            if (-not (Test-Path -LiteralPath $target)) {
+                $reasons += "design reference not found: $($match.Value)"
+            }
+        }
+        foreach ($match in [regex]::Matches($zhText, 'ADR-(\d{4})')) {
+            $found = Get-ChildItem -LiteralPath (Join-Path $workZone 'dev\adr') -Filter "ADR-$($match.Groups[1].Value)-*.md" -ErrorAction SilentlyContinue
+            if (-not $found) {
+                $reasons += "ADR reference not found: $($match.Value)"
+            }
         }
     }
 
