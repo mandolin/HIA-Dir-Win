@@ -68,10 +68,11 @@ int main() {
     check(workspace.find_pane(first_id) != nullptr &&
           workspace.find_pane(first_id)->filter_text == L"keep-me", "pane state preserved");
 
-    // 批量枚举：对当前目录枚举并验证 FRN 非空。
+    // 批量枚举：枚举当前工作目录（任何环境都存在），验证 FRN 非空。
+    // 不硬编码本机路径，否则 CI checkout 后必然失败（W-hid-P20）。
     DirectorySnapshot snapshot;
-    const bool ok = EnumerateDirectory(L"C:\\Project\\HIA-Dir\\dev", snapshot);
-    check(ok, "enumerate dev directory");
+    const bool ok = EnumerateDirectory(L".", snapshot);
+    check(ok, "enumerate current directory");
     if (ok) {
         check(!snapshot.records.empty(), "snapshot has records");
         bool has_frn = false;
