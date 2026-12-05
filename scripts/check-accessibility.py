@@ -8,7 +8,6 @@
 # </lang>
 """Local accessibility gate for HIA-Dir."""
 
-import re
 import sys
 from pathlib import Path
 
@@ -63,6 +62,27 @@ def main() -> int:
         failures.append("focus outline rendering not found")
     if "selected_frns.find(record.frn)" not in renderer:
         failures.append("selection background rendering not found")
+
+    # 4. 品牌一致性（W-hid-P18）：
+    #    B1 窗口标题固定；B3 皮肤只来自 huge-*；B5/B7 不分发字体/图标。
+    if 'L"HIA-Dir-Window"' not in main_cpp:
+        failures.append("B1: window class HIA-Dir-Window not found")
+    if 'L"HIA-Dir"' not in main_cpp:
+        failures.append("B1: window title HIA-Dir not found")
+
+    theme_pack_dir = REPO / "theme-packs"
+    unexpected = [p.name for p in theme_pack_dir.glob("*.json")
+                  if not p.name.startswith("huge-")]
+    if unexpected:
+        failures.append(f"B3: non-HugeRTE theme packs: {unexpected}")
+
+    font_like = [p.name for p in (REPO / "assets").glob("*")
+                 if p.suffix.lower() in {".ttf", ".otf", ".woff", ".woff2"}] \
+        if (REPO / "assets").exists() else []
+    if font_like:
+        failures.append(f"B5: distributed font files need license record: {font_like}")
+    if "CreateFontW" in main_cpp and "Segoe" in main_cpp:
+        failures.append("B7: hardcoded third-party font family found")
 
     print(f"shortcuts_checked={len(KEY_BINDINGS)} theme_packs={len(packs)}")
     if failures:

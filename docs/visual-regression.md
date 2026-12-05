@@ -42,6 +42,9 @@ all accessibility checks passed
 | 主题包可信边界 | 每套含 `dark`，不含 `semantic` |
 | 焦点可实现 | 渲染器有 2px 描边绘制 |
 | 选中可实现 | 渲染器有 FRN 选中背景绘制 |
+| B1 品牌标题 | 窗口类 `HIA-Dir-Window`、标题 `HIA-Dir` |
+| B3 皮肤来源 | `theme-packs/` 只有 `huge-*.json` |
+| B5/B7 资源边界 | 不分发字体文件、不硬编码第三方字体名 |
 
 ## 3. T5：metric 覆盖一致性（已关闭）
 
