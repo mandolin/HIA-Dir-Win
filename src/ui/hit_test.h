@@ -8,6 +8,7 @@
 
 #include "layout_tree.h"
 #include "pane_state.h"
+#include "theme.h"
 
 #include <cstddef>
 
@@ -35,14 +36,26 @@ struct HitResult {
     SplitDirection splitter_direction = SplitDirection::Horizontal;
 };
 
+// 列表几何的单一来源（ADR-0008 T5）：渲染与命中测试共用这两个函数，
+// 避免 metric 覆盖后三处计算分叉。
+// list_top = pane.top + header_height + tab_height
+// list_bottom = pane.bottom - status_height（若窗格状态栏启用）
+float RowTopInPane(float pane_top, const Metrics& metrics,
+                   bool pane_status_visible) noexcept;
+float ListBottomInPane(float pane_bottom, const Metrics& metrics,
+                       bool pane_status_visible) noexcept;
+
+// 可见行数：按给定列表区域与行高计算，渲染与命中共用。
+std::size_t VisibleRowCount(float list_top, float list_bottom,
+                            float row_height) noexcept;
+
 // 对给定布局树与坐标做命中测试。width/height 为窗格区域客户区尺寸。
 // 几何计算必须与 renderer.cpp 的 DrawNode/DrawPane 一致。
 HitResult HitTest(const LayoutTree& layout,
                   int x, int y,
                   std::uint32_t width, std::uint32_t height,
                   std::size_t row_count,
-                  float row_height,
-                  float header_height,
-                  float tab_height);
+                  const Metrics& metrics,
+                  bool pane_status_visible);
 
 } // namespace hid

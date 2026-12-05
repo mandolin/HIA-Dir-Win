@@ -507,7 +507,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             g_app.workspace.layout, x, y,
             static_cast<std::uint32_t>(client.right - client.left),
             static_cast<std::uint32_t>(client.bottom - client.top),
-            row_count, metrics.row_height, metrics.header_height, metrics.tab_height);
+            row_count, metrics,
+            g_app.workspace.status_bar_mode == hid::StatusBarMode::PerPane ||
+            g_app.workspace.status_bar_mode == hid::StatusBarMode::Both);
 
         if (hit.kind == hid::HitKind::Splitter) {
             g_app.dragging_splitter = true;
@@ -591,8 +593,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
             g_app.workspace.layout, x, y,
             static_cast<std::uint32_t>(client.right - client.left),
             static_cast<std::uint32_t>(client.bottom - client.top),
-            row_count, theme->metrics.row_height,
-            theme->metrics.header_height, theme->metrics.tab_height);
+            row_count, theme->metrics,
+            g_app.workspace.status_bar_mode == hid::StatusBarMode::PerPane ||
+            g_app.workspace.status_bar_mode == hid::StatusBarMode::Both);
 
         const std::size_t new_hover = hit.kind == hid::HitKind::Splitter
             ? hit.splitter_index : static_cast<std::size_t>(-1);

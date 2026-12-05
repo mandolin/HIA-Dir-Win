@@ -46,12 +46,15 @@ int wmain(int argc, wchar_t** argv) {
 
     // D2D 内容是 GPU 合成的，PrintWindow 抓不到（会得到全黑）。
     // 改为把窗口置前后从屏幕 DC 用 BitBlt 抓取实际呈现结果。
+    // 临时置顶：SetForegroundWindow 在某些会话下不会真正把窗口提到最前，
+    // 导致 BitBlt 抓到其他窗口的叠加碎片。截图后恢复原 Z 序。
     ShowWindow(ctx.found, SW_RESTORE);
+    SetWindowPos(ctx.found, HWND_TOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
     SetForegroundWindow(ctx.found);
     SetActiveWindow(ctx.found);
     SetFocus(ctx.found);
-    Sleep(500);
-    wprintf(L"foreground_matches=%d\n", GetForegroundWindow() == ctx.found); // 等待窗口真正置前并完成一帧绘制
+    Sleep(500); // 等待窗口真正置前并完成一帧绘制
 
     // 可选参数：截图前发送的按键。大写字母 = Ctrl+键（如 "T" = Ctrl+T），
     // 小写字母 = 普通字符输入（如 "Fmd" = Ctrl+F 后输入 "md"）。
@@ -133,6 +136,10 @@ int wmain(int argc, wchar_t** argv) {
     DeleteObject(bitmap);
     DeleteDC(memory);
     ReleaseDC(nullptr, screen);
+
+    // 恢复普通 Z 序，避免影响用户桌面。
+    SetWindowPos(ctx.found, HWND_NOTOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE);
 
     wprintf(L"captured %dx%d -> %s\n", width, height, argv[2]);
     return 0;

@@ -27,7 +27,7 @@ std::size_t count_splits(const LayoutNode* node) noexcept {
 
 HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
                   std::size_t row_count, float row_height,
-                  float header_height, float tab_height,
+                  float header_height, float tab_height, float list_bottom,
                   std::size_t& splitter_counter) {
     HitResult result;
     if (!node) return result;
@@ -43,8 +43,11 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
         const float list_top = bounds.top + header_height + tab_height;
         if (y < list_top) return result;
 
+        // 状态栏区域不属于文件列表（T5：metric 覆盖后不能误判）。
+        if (y >= list_bottom) return result;
         const float row = (y - list_top) / row_height;
-        if (row >= 0.0f && static_cast<std::size_t>(row) < row_count) {
+        if (row >= 0.0f &&
+            static_cast<std::size_t>(row) < (std::min)(row_count, VisibleRowCount(list_top, list_bottom, row_height))) {
             result.kind = HitKind::FileRow;
             result.row_index = static_cast<std::size_t>(row);
         }
@@ -75,7 +78,7 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
             return HitNode(node->children[0].get(),
                            {bounds.left, bounds.top, split_x, bounds.bottom},
                            x, y, row_count, row_height, header_height, tab_height,
-                           splitter_counter);
+                           list_bottom, splitter_counter);
         }
         // 走右子树前，把左子树中的 Split 数量计入，保持与
         // LayoutTree::split_nodes() 的深度优先顺序一致。
@@ -83,7 +86,7 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
         return HitNode(node->children[1].get(),
                        {split_x + kVisibleLine, bounds.top, bounds.right, bounds.bottom},
                        x, y, row_count, row_height, header_height, tab_height,
-                       splitter_counter);
+                       list_bottom, splitter_counter);
     }
 
     const float split_y = bounds.top + Height(bounds) * node->ratio;
@@ -103,30 +106,49 @@ HitResult HitNode(const LayoutNode* node, RectF bounds, float x, float y,
         return HitNode(node->children[0].get(),
                        {bounds.left, bounds.top, bounds.right, split_y},
                        x, y, row_count, row_height, header_height, tab_height,
-                       splitter_counter);
+                       list_bottom, splitter_counter);
     }
     splitter_counter += count_splits(node->children[0].get());
     return HitNode(node->children[1].get(),
                    {bounds.left, split_y + kVisibleLine, bounds.right, bounds.bottom},
                    x, y, row_count, row_height, header_height, tab_height,
-                   splitter_counter);
+                   list_bottom, splitter_counter);
 }
 
 } // namespace
+
+float RowTopInPane(float pane_top, const Metrics& metrics,
+                   bool pane_status_visible) noexcept {
+    (void)pane_status_visible;  // 状态栏在底部，不影响列表顶部
+    return pane_top + metrics.header_height + metrics.tab_height;
+}
+
+float ListBottomInPane(float pane_bottom, const Metrics& metrics,
+                       bool pane_status_visible) noexcept {
+    return pane_bottom - (pane_status_visible ? metrics.status_height : 0.0f);
+}
+
+std::size_t VisibleRowCount(float list_top, float list_bottom,
+                            float row_height) noexcept {
+    if (row_height <= 0.0f || list_bottom <= list_top) return 0;
+    return static_cast<std::size_t>((list_bottom - list_top) / row_height) + 1;
+}
 
 HitResult HitTest(const LayoutTree& layout,
                   int x, int y,
                   std::uint32_t width, std::uint32_t height,
                   std::size_t row_count,
-                  float row_height,
-                  float header_height,
-                  float tab_height) {
+                  const Metrics& metrics,
+                  bool pane_status_visible) {
+    const float list_bottom = ListBottomInPane(
+        static_cast<float>(height), metrics, pane_status_visible);
     std::size_t splitter_counter = 0;
     return HitNode(layout.root(),
                    {0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height)},
                    static_cast<float>(x), static_cast<float>(y),
-                   row_count, row_height, header_height, tab_height,
-                   splitter_counter);
+                   row_count, metrics.row_height,
+                   metrics.header_height, metrics.tab_height,
+                   list_bottom, splitter_counter);
 }
 
 } // namespace hid

@@ -7,6 +7,7 @@
 // </lang>
 #include "renderer.h"
 
+#include "hit_test.h"
 #include "search.h"
 
 #include <algorithm>
@@ -213,10 +214,10 @@ void Renderer::DrawPane(const PaneRenderData& data,
     brush_->SetColor(ToD2D(border));
     target_->DrawRectangle(bounds, brush_, focused ? metrics.focus_ring_width : 1.0f);
 
+    const bool pane_status_visible = status_mode == StatusBarMode::PerPane ||
+                                     status_mode == StatusBarMode::Both;
     const float header_h = metrics.header_height + metrics.tab_height;
-    const float status_h = (status_mode == StatusBarMode::PerPane ||
-                            status_mode == StatusBarMode::Both)
-                               ? metrics.status_height : 0.0f;
+    const float status_h = pane_status_visible ? metrics.status_height : 0.0f;
 
     // 窗格头部。
     const D2D1_RECT_F header = {bounds.left, bounds.top, bounds.right,
@@ -319,8 +320,8 @@ void Renderer::DrawPane(const PaneRenderData& data,
 
     // PerPane 模式：窗格内独立树。窗格宽度不足 400px 时默认折叠，
     // 但 force_per_pane_tree 由用户选择优先。
-    const float list_top = bounds.top + header_h;
-    const float list_bottom = bounds.bottom - status_h;
+    const float list_top = RowTopInPane(bounds.top, metrics, pane_status_visible);
+    const float list_bottom = ListBottomInPane(bounds.bottom, metrics, pane_status_visible);
 
     // PerPane 模式：在窗格内画独立树区域。窗格宽度 <400px 时默认折叠，
     // 但用户设置 force_per_pane_tree 优先（高分辨率大屏需求）。

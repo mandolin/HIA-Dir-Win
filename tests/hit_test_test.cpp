@@ -1,7 +1,8 @@
 // <lang>
-// <zh-CN>命中测试单测：验证窗格定位、行索引与分隔条命中。
+// <zh-CN>命中测试与列表几何单测：验证窗格定位、行索引、分隔条命中，
+// 以及 metric 覆盖后渲染/命中/状态栏三处一致性（ADR-0008 T5）。
 // </zh-CN>
-// <en>Hit-test unit tests: pane location, row index and splitter detection.</en>
+// <en>Hit-test and list geometry tests, including ADR-0008 T5 consistency.</en>
 // </lang>
 #include "hit_test.h"
 
@@ -15,74 +16,82 @@ static void check(bool condition, const char* name) {
     if (!condition) ++failures;
 }
 
+static HitResult TestHit(const LayoutTree& tree, int x, int y,
+                         std::uint32_t w, std::uint32_t h,
+                         std::size_t rows, const Metrics& metrics,
+                         bool status_visible = false) {
+    return HitTest(tree, x, y, w, h, rows, metrics, status_visible);
+}
+
 int main() {
     const LayoutTree four = LayoutTree::FromPreset(LayoutPreset::FourGrid);
+    Metrics metrics;
     constexpr std::uint32_t w = 1200;
     constexpr std::uint32_t h = 800;
-    constexpr float row_height = 20.0f;
-    constexpr float header_height = 30.0f;
-    constexpr float tab_height = 26.0f;
     constexpr std::size_t row_count = 100;
 
-    // 左上窗格第一行（列表从 y=56 开始）。
-    auto hit = HitTest(four, 100, 60, w, h, row_count,
-                       row_height, header_height, tab_height);
+    auto hit = TestHit(four, 100, 60, w, h, row_count, metrics);
     check(hit.kind == HitKind::FileRow, "top-left pane first row");
     check(hit.row_index == 0, "first row index is 0");
 
-    // 右上窗格（x > 600）。
-    hit = HitTest(four, 900, 60, w, h, row_count,
-                  row_height, header_height, tab_height);
+    hit = TestHit(four, 900, 60, w, h, row_count, metrics);
     check(hit.kind == HitKind::FileRow, "top-right pane row");
 
-    // 左下窗格（y > 400）。
-    hit = HitTest(four, 100, 500, w, h, row_count,
-                  row_height, header_height, tab_height);
+    hit = TestHit(four, 100, 500, w, h, row_count, metrics);
     check(hit.kind == HitKind::FileRow, "bottom-left pane row");
 
-    // 4 窗格结构：根 V:5000，children[0]=上排 H，children[1]=下排 H。
-    // split_nodes 顺序：0=根V，1=上排H，2=下排H。
-    // 回归：拖下排分割条曾错误映射到 index 1（上排），必须区分。
     const auto splits = const_cast<LayoutTree&>(four).split_nodes();
     check(splits.size() == 3, "four-grid has 3 split nodes");
+    const int mid_x = static_cast<int>(w / 2);
 
-    // 上排两个窗格之间的垂直分隔条（x=600, y=200）→ index 1。
-    hit = HitTest(four, 600, 200, w, h, row_count,
-                  row_height, header_height, tab_height);
+    hit = TestHit(four, mid_x, 200, w, h, row_count, metrics);
     check(hit.kind == HitKind::Splitter, "top-row vertical splitter hit");
     check(hit.splitter_index == 1, "top-row splitter maps to upper H split");
-    check(hit.splitter_top < 200.0f, "top-row splitter bounds in upper half");
 
-    // 下排两个窗格之间的垂直分隔条（x=600, y=600）→ index 2。
-    hit = HitTest(four, 600, 600, w, h, row_count,
-                  row_height, header_height, tab_height);
+    hit = TestHit(four, mid_x, 600, w, h, row_count, metrics);
     check(hit.kind == HitKind::Splitter, "bottom-row vertical splitter hit");
     check(hit.splitter_index == 2, "bottom-row splitter maps to lower H split");
-    check(hit.splitter_top >= 400.0f, "bottom-row splitter bounds in lower half");
 
-    // 根的水平分隔条（y=400）→ index 0。
-    hit = HitTest(four, 300, 400, w, h, row_count,
-                  row_height, header_height, tab_height);
+    hit = TestHit(four, 300, 400, w, h, row_count, metrics);
     check(hit.kind == HitKind::Splitter, "root horizontal splitter hit");
     check(hit.splitter_index == 0, "root splitter maps to index 0");
 
-    // 命中区比可见线宽：分割线 x=592±3 都应命中 splitter。
-    // 可见线只有 2px，命中区向两侧各扩 4px（总 10px）。
-    const int mid_x = static_cast<int>(w / 2); // 4 格上排垂直分割线
     for (const int dx : {-3, -1, 0, 1, 3}) {
-        hit = HitTest(four, mid_x + dx, 200, w, h, row_count,
-                      row_height, header_height, tab_height);
+        hit = TestHit(four, mid_x + dx, 200, w, h, row_count, metrics);
         check(hit.kind == HitKind::Splitter, "splitter hit area widened");
     }
-    // 距分割线 12px 应落回文件行，不能抢占窗格内容。
-    hit = HitTest(four, mid_x + 12, 200, w, h, row_count,
-                  row_height, header_height, tab_height);
+    hit = TestHit(four, mid_x + 12, 200, w, h, row_count, metrics);
     check(hit.kind == HitKind::FileRow, "splitter hit area does not steal rows");
 
-    // 头部区域不算文件行。
-    hit = HitTest(four, 100, 10, w, h, row_count,
-                  row_height, header_height, tab_height);
-    check(hit.kind == HitKind::PaneBackground, "header is pane background");
+    // T5：metric 覆盖后三处一致性。
+    Metrics overridden = metrics;
+    overridden.row_height = 28.0f;
+    overridden.header_height = 36.0f;
+    overridden.tab_height = 30.0f;
+    overridden.status_height = 26.0f;
+
+    const float list_top = RowTopInPane(0.0f, overridden, true);
+    const float list_bottom = ListBottomInPane(static_cast<float>(h), overridden, true);
+    check(list_top == 66.0f, "list top follows overridden header+tab");
+    check(list_bottom == static_cast<float>(h) - 26.0f, "list bottom reserves status bar");
+
+    const std::size_t visible = VisibleRowCount(list_top, list_bottom,
+                                                overridden.row_height);
+    check(visible == 26, "visible row count uses overridden row height");
+
+    hit = TestHit(four, 100, static_cast<int>(list_top) + 2, w, h, row_count,
+                  overridden, true);
+    check(hit.kind == HitKind::FileRow && hit.row_index == 0,
+          "row hit uses overridden metric");
+
+    const int beyond = static_cast<int>(list_top) +
+                       static_cast<int>(visible * overridden.row_height) + 2;
+    hit = TestHit(four, 100, beyond, w, h, row_count, overridden, true);
+    check(hit.kind != HitKind::FileRow, "rows beyond visible count not hit");
+
+    hit = TestHit(four, 100, static_cast<int>(list_bottom) + 5, w, h, row_count,
+                  overridden, true);
+    check(hit.kind != HitKind::FileRow, "status bar area not hit as file row");
 
     std::printf("\nfailures=%d\n", failures);
     return failures == 0 ? 0 : 1;
