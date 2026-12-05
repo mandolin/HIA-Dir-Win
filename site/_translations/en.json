@@ -1,0 +1,11 @@
+{
+  "site_name": "HIA-Dir",
+  "tagline": "A high-performance file manager with configurable pane counts",
+  "nav_label": "Documentation",
+  "home": "Home",
+  "edit_link": "View source Markdown",
+  "translation_pending": "The English version of this page is not ready yet. Please refer to the Chinese version; do not mix screenshots or examples across languages.",
+  "footer": "HIA-Dir · Chinese-first bilingual project",
+  "language_label": "Language",
+  "generated_note": "Generated from site/manifest.json as the single source of truth. Do not edit HTML by hand."
+}

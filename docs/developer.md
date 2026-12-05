@@ -34,6 +34,18 @@ scripts/
 
 构建第一步是双语 ROP 注释 gate：检查 `src/` 下每个 `.cpp`/`.h` 的 `<lang>` 块、双语齐备、顺序与中文段的可追溯设计依据。失败即中止，输出真实失败文件列表。规则见外层 WorkZone `dev/adr/ADR-0007`。
 
+### 文档生成 / 检查入口
+
+| 入口 | 存在 | 说明 |
+| --- | --- | --- |
+| 注释检查 gate | ✅ | `scripts/check-comment-profile.ps1`，25/25 通过 |
+| 注释样例 | ✅ | `docs/comment-examples.md`，覆盖文件/结构/函数/常量/边界 |
+| 中英术语表 | ✅ | `docs/glossary.md` |
+| HTML/PDF 文档生成器 | ❌ | 不存在。ADR-0007 判定 C++ 不在 Documentation Sys 支持范围，不臆造生成器 |
+| 官网构建 | ❌ | 由 `W-hid-P11` 承接 |
+
+新增术语必须同步 `docs/glossary.md`；新增源码文件必须按 `docs/comment-examples.md` 写头块并通过 gate。
+
 脚本自动设置 `INCLUDE`/`LIB`/`PATH`，无需 `vcvars64.bat`。产物在 `build/`。
 
 ## 核心设计
@@ -118,24 +130,50 @@ scripts/
 
 ## 视觉验证
 
-D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏幕 DC + BitBlt 抓取：
+D2D 是 GPU 合成的，`PrintWindow` 抓到全黑。`tests/capture.cpp` 用屏幕 DC + BitBlt 抓取。窗口按**类名 `HIA-Dir-Window`** 精确匹配——标题含 "HIA-Dir" 会误匹配到 VS Code。
 
 ```powershell
 .\build\capture.exe "HIA-Dir" .\build\shot.bmp
-# 可选：截图前发送 Ctrl+快捷键，如 "t" = Ctrl+T 切树模式
-.\build\capture.exe "HIA-Dir" .\build\shot.bmp "ts"
+# 按键语法：大写 = Ctrl+键，小写 = 文本输入，~X = Ctrl+Shift+X，| = Esc
+.\build\capture.exe "HIA-Dir" .\build\shot.bmp "Fmd|"    # Ctrl+F 输入 md 后 Esc
+.\build\capture.exe "HIA-Dir" .\build\shot.bmp "~C"      # Ctrl+Shift+C 比较
+.\build\drag_test.exe "HIA-Dir" -1 -1 -1 -1 .\build\drag.bmp  # 按比例拖动下排分隔条
 ```
+
+## 失败路径与调试
+
+| 症状 | 检查 |
+| --- | --- |
+| 注释 gate 失败 | 看 `check-comment-profile.ps1` 输出的文件列表与原因；补 `<zh-CN>` 段的设计依据引用 |
+| 编译报 LNK2019 | 构建脚本 `Invoke-Cl` 的应用目标是否漏了 `.cpp`（新增模块必须加入） |
+| 运行无窗口 | 检查 `RegisterClassExW` 是否成功；`WM_CREATE` 中 D2D 初始化失败会返回 -1 |
+| 列表一直"正在枚举…" | `AsyncEnumerator` 后台线程是否卡住；检查目录路径是否存在；`DirectorySnapshot::enumerated` 是否置位 |
+| 布局切换后内容不变 | `PopulatePanes()` 是否被调用；generation 是否让旧结果失效 |
+| 分隔条拖不动 | 命中区 10px 是否命中；`LayoutTree::split_nodes()` 顺序与 `HitTest` 计数器是否一致（回归测试覆盖） |
+| 粘贴不生效 | 剪贴板项是否非空；目标窗格是否为焦点；操作队列是否正在运行 |
+| 截图抓到 VS Code | 工具必须用窗口类名匹配，见上节 |
+| 推送远端失败 | 网络重置时重试；外层仓用 `tools/push-via-api.ps1` + `sync-tree-from-api.ps1` |
+
+**调试原则**：先看 gate / 单测 / 日志的真实输出，不猜。UI 消息延迟可看退出时生成的 `ui-latency.txt`。
 
 ## 已知问题
 
 | 项 | 状态 |
 | --- | --- |
-| 鼠标交互与分隔条拖动 | 未实现 |
-| 布局持久化 | 已实现：`Ctrl+G` 保存到 `workspace.txt`，`Ctrl+H` 恢复；待支持多命名工作区 |
+| 鼠标交互与分隔条拖动 | 已实现；hover 10px 命中区 + 双向箭头光标 |
+| 布局持久化 | 已实现：`Ctrl+G`/`Ctrl+H`，启动自动恢复；待支持多命名工作区 |
 | 真实图标缓存 | 未实现，当前画占位框 |
-| 批量枚举口径 | 只计数 263 ms vs 完整快照 1.2 s，见私有仓 `dev/evidence/W-hid-P4-perf-baseline-v0.md` |
+| 过滤防抖 | 缓存已缓解，首次约 200 ms；未做防抖 |
+| E10 16 ms 门禁 | 84 条消息中 3 条超预算（最大 58 ms），移交 `W-hid-P19` |
 | 全局状态栏内容 | 占位，信息分工见 `design/software/layout-model.md` |
 
 ## 双语 ROP 注释
 
 所有源码文件头部使用项目约定的 `<lang>` 块：中文在前、英文紧随。每个模块说明其设计依据文档位置。
+
+| 资源 | 位置 |
+| --- | --- |
+| 规则 | `AGENTS.md`、外层 `dev/adr/ADR-0007` |
+| 样例 | `docs/comment-examples.md` |
+| 术语表 | `docs/glossary.md` |
+| 检查 gate | `scripts/check-comment-profile.ps1`（构建时自动运行） |

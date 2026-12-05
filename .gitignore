@@ -18,5 +18,8 @@ tmp/
 output/
 *.log
 
+# 站点构建产物（源清单与翻译文件仍纳入版本控制）
+site/dist/
+
 # 私有工作区（固定在外层 WorkZone）
 /work-zone/

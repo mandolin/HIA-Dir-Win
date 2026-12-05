@@ -1,0 +1,48 @@
+{
+  "languages": ["zh-CN", "en"],
+  "default_language": "zh-CN",
+  "pages": [
+    {
+      "id": "index",
+      "source": null,
+      "title": { "zh-CN": "HIA-Dir 首页", "en": "HIA-Dir Home" },
+      "output": "index.html"
+    },
+    {
+      "id": "usage",
+      "source": "docs/usage.md",
+      "title": { "zh-CN": "使用说明", "en": "User Guide" },
+      "output": "usage.html"
+    },
+    {
+      "id": "developer",
+      "source": "docs/developer.md",
+      "title": { "zh-CN": "开发者说明", "en": "Developer Guide" },
+      "output": "developer.html"
+    },
+    {
+      "id": "glossary",
+      "source": "docs/glossary.md",
+      "title": { "zh-CN": "术语表", "en": "Glossary" },
+      "output": "glossary.html"
+    },
+    {
+      "id": "comment-examples",
+      "source": "docs/comment-examples.md",
+      "title": { "zh-CN": "双语注释样例", "en": "Bilingual Comment Examples" },
+      "output": "comment-examples.html"
+    },
+    {
+      "id": "walkthrough",
+      "source": "docs/walkthrough.md",
+      "title": { "zh-CN": "文档走查", "en": "Documentation Walkthrough" },
+      "output": "walkthrough.html"
+    },
+    {
+      "id": "site-build",
+      "source": "docs/site-build.md",
+      "title": { "zh-CN": "站点构建", "en": "Site Build" },
+      "output": "site-build.html"
+    }
+  ]
+}

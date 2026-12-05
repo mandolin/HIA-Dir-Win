@@ -1,0 +1,11 @@
+{
+  "site_name": "HIA-Dir",
+  "tagline": "可自定义窗格数量的高性能文件管理器",
+  "nav_label": "文档导航",
+  "home": "首页",
+  "edit_link": "查看源码 Markdown",
+  "translation_pending": "本文英文版尚未完成。请先参考中文版；不混用两种语言的截图与示例。",
+  "footer": "HIA-Dir · 中文优先的中英双语项目",
+  "language_label": "语言",
+  "generated_note": "本页由 site/manifest.json 单一来源生成，请勿手工编辑 HTML。"
+}
