@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>目录变更监听实现。ReadDirectoryChangesW 阻塞等待，收到事件后
-// 只标记窗格为脏；枚举由 AsyncEnumerator 后台完成，UI 线程不阻塞。</zh-CN>
+// 只标记窗格为脏；枚举由 AsyncEnumerator 后台完成，UI 线程不阻塞。设计依据：design/software/file-operations-contract.md §6（E9）。</zh-CN>
 // <en>Directory watcher implementation.</en>
 // </lang>
 #include "directory_watcher.h"

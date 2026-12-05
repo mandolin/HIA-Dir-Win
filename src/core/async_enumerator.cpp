@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>异步枚举管理器实现。单工作线程串行处理请求，避免 16 窗格同时
-// 枚举造成磁盘争用；新请求使同窗格的旧结果失效。</zh-CN>
+// 枚举造成磁盘争用；新请求使同窗格的旧结果失效。设计依据：ADR-0004 与 W-hid-P7 异步化要求。</zh-CN>
 // <en>Async enumerator implementation with a single serial worker.</en>
 // </lang>
 #include "async_enumerator.h"

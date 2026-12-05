@@ -3,7 +3,7 @@
 // 一次读多条记录，避免逐条 FindNextFile + malloc。
 // 选 FileIdBothDirectoryInfo 而非 FileFullDirectoryInfo：前者含 FileId（FRN），
 // 是选中状态跨重命名保持稳定的关键。
-// 参考：dev/benchmarks/c/bulk.c（实测 100 万文件 283 ms）。</zh-CN>
+// 参考：dev/benchmarks/c/bulk.c。设计依据：design/software/view-modes.md §5、ADR-0004。</zh-CN>
 // <en>Batched directory enumeration using GetFileInformationByHandleEx.
 // Reference: dev/benchmarks/c/bulk.c (1M files in 283 ms).</en>
 // </lang>

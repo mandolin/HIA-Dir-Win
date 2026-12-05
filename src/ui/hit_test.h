@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>命中测试结果：把屏幕坐标映射到窗格与窗格内的元素。
-// 用于鼠标交互（点击选中、分隔条拖动、按钮）。
+// 用于鼠标交互（点击选中、分隔条拖动、按钮）。设计依据：design/software/layout-model.md §2。
 // </zh-CN>
 // <en>Hit-test result mapping screen coordinates to a pane and its elements.</en>
 // </lang>

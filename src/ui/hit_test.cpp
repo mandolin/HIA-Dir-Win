@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>命中测试实现：与 renderer.cpp 的 DrawNode/DrawPane 使用相同的
-// 分割比例与行高计算，保证点击位置与绘制位置一致。</zh-CN>
+// 分割比例与行高计算，保证点击位置与绘制位置一致。设计依据：design/software/layout-model.md §2、W-hid-P4 交互实现。</zh-CN>
 // <en>Hit-test implementation using the same geometry as the renderer.</en>
 // </lang>
 #include "hit_test.h"

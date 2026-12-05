@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>D2D 渲染器实现。只绘制可见行（虚拟化），不创建每行控件。
-// 分隔条按分割树 ratio 递归计算，窄窗格按 view-modes.md 降级列。
+// 分隔条按分割树 ratio 递归计算，窄窗格按 view-modes.md 降级列。设计依据：design/software/layout-model.md §2 与 view-modes.md。
 // </zh-CN>
 // <en>D2D renderer implementation. Only visible rows are drawn; no per-row
 // controls are created. Narrow panes drop secondary columns.</en>

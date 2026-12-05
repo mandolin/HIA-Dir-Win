@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>窗格状态实现。工作区保存/恢复时需要与布局树同步：
-// 保留既有 PaneId 的状态，新增窗格初始化，移除窗格丢弃状态。
+// 保留既有 PaneId 的状态，新增窗格初始化，移除窗格丢弃状态。设计依据：design/software/layout-model.md §2.3。
 // </zh-CN>
 // <en>Pane state implementation. Workspace save/restore reconciles pane
 // states with the layout tree by stable PaneId.</en>

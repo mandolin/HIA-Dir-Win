@@ -1,6 +1,7 @@
 # <lang>
 # <zh-CN>HIA-Dir-Win 构建脚本：用 MSVC 直接编译，不引入 cmake 依赖。
-# 编译核心库单测与应用可执行文件。需在 PowerShell 7 下运行。</zh-CN>
+# 编译核心库单测与应用可执行文件。需在 PowerShell 7 下运行。
+# 设计依据：ADR-0001 技术栈选型、W-hid-P4 构建入口。</zh-CN>
 # <en>Build script using MSVC directly, without a cmake dependency.</en>
 # </lang>
 param(
@@ -9,6 +10,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# 双语 ROP 注释 gate：先于编译运行，失败即中止（ADR-0007）。
+Write-Output '=== bilingual comment profile gate ==='
+& (Join-Path $PSScriptRoot 'check-comment-profile.ps1') -Root (Split-Path -Parent $PSScriptRoot)
+if ($LASTEXITCODE -ne 0) { throw 'comment profile gate failed' }
 
 $repo = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $repo 'build'

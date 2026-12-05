@@ -22,4 +22,5 @@
 - 文件操作在信任边界校验；覆盖、删除、冲突、权限失败必须明确收口，不静默兜底。
 - 实现采用最小充分改动；推测性防护先说明风险与成本。
 - 工程代号每次引用写全称；Windows Shell 统一在 PowerShell 7 操作。
+- 双语 ROP 注释按项目自带 profile 执行（`<lang>` / `<zh-CN>` / `<en>`，中文段须含可追溯设计依据）；`scripts\check-comment-profile.ps1` 是本地 gate，已接入 `scripts\build.ps1`，失败即中止构建。详见外层 `dev/adr/ADR-0007-documentation-system-adoption.md`。
 - 公开仓不存私钥、token、Cookie、未脱敏个人数据；私有 WorkZone 与其他平台仓边界不混用。

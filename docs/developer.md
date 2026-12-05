@@ -27,9 +27,12 @@ scripts/
 ## 构建
 
 ```powershell
-.\scripts\build.ps1 -TestOnly   # 核心单测 + 性能工具
+.\scripts\build.ps1 -TestOnly   # 注释 gate + 核心单测 + 性能工具
 .\scripts\build.ps1             # 加上应用
+.\scripts\check-comment-profile.ps1  # 单独运行注释 gate
 ```
+
+构建第一步是双语 ROP 注释 gate：检查 `src/` 下每个 `.cpp`/`.h` 的 `<lang>` 块、双语齐备、顺序与中文段的可追溯设计依据。失败即中止，输出真实失败文件列表。规则见外层 WorkZone `dev/adr/ADR-0007`。
 
 脚本自动设置 `INCLUDE`/`LIB`/`PATH`，无需 `vcvars64.bat`。产物在 `build/`。
 

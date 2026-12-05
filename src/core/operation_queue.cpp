@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>后台操作队列实现。进度写入原子变量，UI 轮询读取；
-// 冲突询问通过回调传入（首版默认 OverwriteAll，UI 对话框在后续接入）。
+// 冲突询问通过回调传入（首版默认 OverwriteAll，UI 对话框在后续接入）。设计依据：design/software/file-operations-contract.md §5。
 // </zh-CN>
 // <en>Background operation queue implementation.</en>
 // </lang>

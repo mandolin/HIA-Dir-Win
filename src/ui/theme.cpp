@@ -1,6 +1,6 @@
 // <lang>
 // <zh-CN>主题 token 实现。内置三套主题（浅色/深色/品牌青），
-// 语义映射固定，primitive 色值不同。加载时做对比度校验。
+// 语义映射固定，primitive 色值不同。加载时做对比度校验。设计依据：design/software/layout-model.md §3。
 // </zh-CN>
 // <en>Theme token implementation with three built-in themes.
 // Design reference: design/software/layout-model.md §3.</en>

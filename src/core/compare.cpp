@@ -1,5 +1,5 @@
 // <lang>
-// <zh-CN>比较核心实现。NTFS 大小写等价名称匹配，不做 Unicode 规范化。</zh-CN>
+// <zh-CN>比较核心实现。NTFS 大小写等价名称匹配，不做 Unicode 规范化。设计依据：design/software/file-operations-contract.md §2、W-hid-P6。</zh-CN>
 // <en>Comparison core implementation.</en>
 // </lang>
 #include "compare.h"
