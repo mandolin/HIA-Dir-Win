@@ -50,6 +50,42 @@ int main() {
     Theme metrics = BuiltinTheme(ThemeId::Light);
     metrics.metrics.row_height = 24.0f;
     check(metrics.metrics.row_height == 24.0f, "metric overridable");
+    metrics.metrics.icon_size = 0.0f;
+    check(!ValidateTheme(metrics), "non-positive metric rejected");
+
+    // Component 层：每个别名必须解析到存在的 semantic token（T2 修复）。
+    for (const auto id : {ThemeId::Light, ThemeId::Dark, ThemeId::Brand}) {
+        const auto& theme = BuiltinTheme(id);
+        bool all_resolve = true;
+        for (const auto ct : {ComponentToken::PaneHeaderBackground,
+                              ComponentToken::PaneHeaderFocusedText,
+                              ComponentToken::PaneBorder,
+                              ComponentToken::TabActiveBackground,
+                              ComponentToken::TabInactiveText,
+                              ComponentToken::TreeIndentGuide,
+                              ComponentToken::ScrollbarTrack,
+                              ComponentToken::ScrollbarThumb,
+                              ComponentToken::SplitterLine,
+                              ComponentToken::SplitterHover}) {
+            if (ComponentColor(theme, ct) == 0xFFFF00FFu) all_resolve = false;
+        }
+        check(all_resolve, "all component tokens resolve");
+    }
+
+    // Component 指向不存在的 semantic 时必须被拒绝。
+    Theme broken_component = BuiltinTheme(ThemeId::Light);
+    broken_component.components[ComponentToken::PaneBorder] = static_cast<Token>(0xFF);
+    check(!ValidateTheme(broken_component), "broken component mapping rejected");
+
+    // LoadTheme 校验通过时返回原主题且无诊断（T1 修复）。
+    std::wstring reason = L"unset";
+    const auto& loaded = LoadTheme(ThemeId::Dark, reason);
+    check(loaded.id == ThemeId::Dark && reason.empty(), "LoadTheme passes with no diagnostic");
+
+    // Semantic 命名禁颜色词：当前 token 是枚举，结构上不含颜色词（T4）。
+    // 校验 primitive 名可以含色系词（如 slate.900），不应误判。
+    check(BuiltinTheme(ThemeId::Light).primitives.count("slate.900") == 1,
+          "primitive color names remain allowed");
 
     std::printf("\nfailures=%d\n", failures);
     return failures == 0 ? 0 : 1;

@@ -37,6 +37,23 @@ float ContrastRatio(Color a, Color b) noexcept {
     return (hi + 0.05f) / (lo + 0.05f);
 }
 
+// 默认 component → semantic 映射（ADR-0008 §1）。
+// 内置主题共用同一份；主题包可覆盖显式列出的 component 别名。
+void FillDefaultComponents(Theme& theme) {
+    theme.components = {
+        {ComponentToken::PaneHeaderBackground, Token::SurfaceRaised},
+        {ComponentToken::PaneHeaderFocusedText, Token::TextPrimary},
+        {ComponentToken::PaneBorder, Token::BorderSubtle},
+        {ComponentToken::TabActiveBackground, Token::SurfaceBase},
+        {ComponentToken::TabInactiveText, Token::TextSecondary},
+        {ComponentToken::TreeIndentGuide, Token::BorderSubtle},
+        {ComponentToken::ScrollbarTrack, Token::SurfaceBase},
+        {ComponentToken::ScrollbarThumb, Token::BorderStrong},
+        {ComponentToken::SplitterLine, Token::BorderStrong},
+        {ComponentToken::SplitterHover, Token::AccentDefault},
+    };
+}
+
 Theme MakeLight() {
     Theme theme;
     theme.id = ThemeId::Light;
@@ -61,6 +78,7 @@ Theme MakeLight() {
         {Token::StatusWarning, "amber.500"}, {Token::StatusSuccess, "green.500"},
         {Token::FocusRing, "blue.500"},
     };
+    FillDefaultComponents(theme);
     return theme;
 }
 
@@ -86,6 +104,7 @@ Theme MakeDark(bool brand) {
         {Token::StatusWarning, "amber.500"}, {Token::StatusSuccess, "green.500"},
         {Token::FocusRing, "blue.500"},
     };
+    FillDefaultComponents(theme);
     return theme;
 }
 
@@ -111,18 +130,73 @@ Color TokenColor(const Theme& theme, Token token) noexcept {
     return prim->second;
 }
 
-bool ValidateTheme(const Theme& theme) {
-    // 每个 semantic 键都必须映射到存在的 primitive。
+Color ComponentColor(const Theme& theme, ComponentToken token) noexcept {
+    const auto it = theme.components.find(token);
+    if (it == theme.components.end()) return 0xFFFF00FFu;
+    return TokenColor(theme, it->second);
+}
+
+ThemeValidation ValidateThemeDetailed(const Theme& theme) {
+    ThemeValidation result;
+    result.valid = false;
+
+    // 1. 每个 semantic 键必须解析到存在的 primitive。
     for (const auto& [token, primitive] : theme.semantic) {
-        if (theme.primitives.find(primitive) == theme.primitives.end()) return false;
+        if (theme.primitives.find(primitive) == theme.primitives.end()) {
+            result.reason = L"semantic token resolves to missing primitive";
+            return result;
+        }
     }
-    // 正文对比度阈值 4.5:1（WCAG AA）。
+
+    // 2. 每个 component 别名必须解析到存在的 semantic token。
+    for (const auto& [component, token] : theme.components) {
+        (void)component;
+        if (theme.semantic.find(token) == theme.semantic.end()) {
+            result.reason = L"component token resolves to missing semantic token";
+            return result;
+        }
+    }
+
+    // 3. 正文对比度 ≥ 4.5:1（WCAG AA）。
     const Color text = TokenColor(theme, Token::TextPrimary);
     const Color surface = TokenColor(theme, Token::SurfaceBase);
-    if (ContrastRatio(text, surface) < 4.5f) return false;
-    // 焦点环必须可辨识。
-    if (ContrastRatio(TokenColor(theme, Token::FocusRing), surface) < 3.0f) return false;
-    return true;
+    if (ContrastRatio(text, surface) < 4.5f) {
+        result.reason = L"text/surface contrast below 4.5:1";
+        return result;
+    }
+
+    // 4. 焦点环对比度 ≥ 3:1。
+    if (ContrastRatio(TokenColor(theme, Token::FocusRing), surface) < 3.0f) {
+        result.reason = L"focus ring contrast below 3:1";
+        return result;
+    }
+
+    // 5. Metric 必须为正值。
+    if (theme.metrics.row_height <= 0.0f || theme.metrics.icon_size <= 0.0f ||
+        theme.metrics.header_height <= 0.0f || theme.metrics.tab_height <= 0.0f ||
+        theme.metrics.status_height <= 0.0f) {
+        result.reason = L"metric value must be positive";
+        return result;
+    }
+
+    result.valid = true;
+    return result;
+}
+
+bool ValidateTheme(const Theme& theme) {
+    return ValidateThemeDetailed(theme).valid;
+}
+
+const Theme& LoadTheme(ThemeId id, std::wstring& reason) {
+    const Theme& candidate = BuiltinTheme(id);
+    const auto validation = ValidateThemeDetailed(candidate);
+    if (validation.valid) {
+        reason.clear();
+        return candidate;
+    }
+    // 校验失败：回退默认主题并输出诊断，不静默兜底。
+    reason = L"theme validation failed: " + validation.reason;
+    return BuiltinTheme(ThemeId::Light);
 }
 
 } // namespace hid

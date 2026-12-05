@@ -98,7 +98,10 @@ void Renderer::Draw(const LayoutTree& layout,
         if (FAILED(hr)) return;
     }
 
-    const Theme& theme = BuiltinTheme(theme_id);
+    // ADR-0008 T1：主题加载时执行校验，失败回退默认并输出诊断。
+    std::wstring theme_reason;
+    const Theme& theme = LoadTheme(theme_id, theme_reason);
+    if (!theme_reason.empty()) OutputDebugStringW(theme_reason.c_str());
     if (!brush_) {
         target_->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::White), &brush_);
     }
@@ -159,8 +162,8 @@ void Renderer::DrawNode(const LayoutNode* node,
         // 可见线居中于 2px 空隙。hover 时向两侧各扩 1px。
         const float line_x = hovered ? split_x - 1.0f : split_x;
         const float line_w = hovered ? 4.0f : 2.0f;
-        brush_->SetColor(ToD2D(TokenColor(theme, hovered
-            ? Token::AccentDefault : Token::BorderStrong)));
+        brush_->SetColor(ToD2D(ComponentColor(theme, hovered
+            ? ComponentToken::SplitterHover : ComponentToken::SplitterLine)));
         target_->FillRectangle(
             {line_x, bounds.top, line_x + line_w, bounds.bottom}, brush_);
     } else {
@@ -176,8 +179,8 @@ void Renderer::DrawNode(const LayoutNode* node,
 
         const float line_y = hovered ? split_y - 1.0f : split_y;
         const float line_h = hovered ? 4.0f : 2.0f;
-        brush_->SetColor(ToD2D(TokenColor(theme, hovered
-            ? Token::AccentDefault : Token::BorderStrong)));
+        brush_->SetColor(ToD2D(ComponentColor(theme, hovered
+            ? ComponentToken::SplitterHover : ComponentToken::SplitterLine)));
         target_->FillRectangle(
             {bounds.left, line_y, bounds.right, line_y + line_h}, brush_);
     }
@@ -193,7 +196,7 @@ void Renderer::DrawPane(const PaneRenderData& data,
     (void)tree_mode;
     const auto& metrics = theme.metrics;
     const Color border = focused ? TokenColor(theme, Token::FocusRing)
-                                 : TokenColor(theme, Token::BorderSubtle);
+                                 : ComponentColor(theme, ComponentToken::PaneBorder);
 
     // 窗格背景与边框。
     brush_->SetColor(ToD2D(TokenColor(theme, Token::SurfaceBase)));
@@ -209,7 +212,7 @@ void Renderer::DrawPane(const PaneRenderData& data,
     // 窗格头部。
     const D2D1_RECT_F header = {bounds.left, bounds.top, bounds.right,
                                 bounds.top + header_h};
-    brush_->SetColor(ToD2D(TokenColor(theme, Token::SurfaceRaised)));
+    brush_->SetColor(ToD2D(ComponentColor(theme, ComponentToken::PaneHeaderBackground)));
     target_->FillRectangle(header, brush_);
 
     // 标签条（示意：显示活动标签名）。
@@ -218,7 +221,7 @@ void Renderer::DrawPane(const PaneRenderData& data,
         DrawText(tab.name,
                  {bounds.left + 6, bounds.top + 2, bounds.right - 6,
                   bounds.top + metrics.tab_height},
-                 TokenColor(theme, Token::TextPrimary));
+                 ComponentColor(theme, ComponentToken::PaneHeaderFocusedText));
     }
 
     // 合并行：导航按钮 + 路径框 + 视图切换 + 筛选框 + 溢出按钮。
@@ -272,11 +275,11 @@ void Renderer::DrawPane(const PaneRenderData& data,
             const bool active = !compact && data.state &&
                                 static_cast<int>(data.state->view_mode) == i;
             if (active) {
-                brush_->SetColor(ToD2D(TokenColor(theme, Token::AccentDefault)));
+                brush_->SetColor(ToD2D(ComponentColor(theme, ComponentToken::TabActiveBackground)));
                 target_->FillRectangle(box, brush_);
             }
             DrawText(label, box, active ? TokenColor(theme, Token::TextOnAccent)
-                                        : TokenColor(theme, Token::TextSecondary));
+                                        : ComponentColor(theme, ComponentToken::TabInactiveText));
             x += vw;
             if (compact) break;
         }

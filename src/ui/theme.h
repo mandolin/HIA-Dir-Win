@@ -39,6 +39,21 @@ enum class Token : std::uint8_t {
     FocusRing,
 };
 
+// 组件级语义别名（ADR-0008 §1）。业务代码优先引用这一层；
+// 主题可直接覆盖 component 别名，但不能改 semantic 映射。
+enum class ComponentToken : std::uint8_t {
+    PaneHeaderBackground,
+    PaneHeaderFocusedText,
+    PaneBorder,
+    TabActiveBackground,
+    TabInactiveText,
+    TreeIndentGuide,
+    ScrollbarTrack,
+    ScrollbarThumb,
+    SplitterLine,
+    SplitterHover,
+};
+
 // 度量值，可被主题覆盖。
 struct Metrics {
     float row_height = 20.0f;
@@ -55,6 +70,8 @@ struct Theme {
     ThemeId id = ThemeId::Light;
     std::unordered_map<std::string, Color> primitives;
     std::unordered_map<Token, std::string> semantic;
+    // 组件别名 → semantic Token 名。默认映射内置，主题可覆盖显式项。
+    std::unordered_map<ComponentToken, Token> components;
     Metrics metrics;
 };
 
@@ -64,7 +81,23 @@ const Theme& BuiltinTheme(ThemeId id);
 // 取语义 token 的实际颜色。
 Color TokenColor(const Theme& theme, Token token) noexcept;
 
-// 加载/校验主题包。返回 false 表示对比度校验失败或格式非法。
+// 取组件 token 的实际颜色：component → semantic → primitive。
+Color ComponentColor(const Theme& theme, ComponentToken token) noexcept;
+
+// 主题校验结果，供 UI 输出诊断（不静默兜底）。
+struct ThemeValidation {
+    bool valid = false;
+    std::wstring reason;
+};
+
+// 加载时校验：引用完整性、对比度、semantic 命名禁颜色词、metric 正值。
+ThemeValidation ValidateThemeDetailed(const Theme& theme);
+
+// 兼容旧调用：只返回是否通过。
 bool ValidateTheme(const Theme& theme);
+
+// 获取主题时执行校验；失败回退默认主题，并通过 reason 输出诊断。
+// 这是 ADR-0008 T1 的修复入口。
+const Theme& LoadTheme(ThemeId id, std::wstring& reason);
 
 } // namespace hid
