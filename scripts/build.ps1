@@ -107,6 +107,12 @@ $packCode = $LASTEXITCODE
 Pop-Location
 if ($packCode -ne 0) { throw 'theme pack tests failed' }
 
+Write-Output '=== B4 UI message benchmark tool ==='
+$uiPerfExe = Invoke-Cl @(
+    (Join-Path $tests 'ui_msg_perf.cpp')
+) 'ui_msg_perf.exe' @()
+Write-Output "built=$uiPerfExe"
+
 Write-Output '=== HugeRTE skin tests ==='
 $hugeExe = Invoke-Cl @(
     (Join-Path $src 'ui\theme.cpp'),
