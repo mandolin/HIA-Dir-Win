@@ -171,7 +171,146 @@ int main() {
     check(report.outcomes[0].result == ItemResult::Cancelled, "conflict-cancel first is cancelled");
     check(read_file(dst / "b.txt") == "keep", "conflict-cancel target preserved");
 
-    // ===== 失败原因文案不为空 =====
+    // ===== W-hid-P21 回归矩阵：契约 §2–§4 的负向与边界场景 =====
+    // 前一段"冲突取消"把 cancelled 置为 true，矩阵必须重置，否则全部跳过。
+    cancelled = false;
+    fs::remove_all(dst);
+    fs::create_directories(dst);
+
+    // 规则：扩展名不同不冲突（a.txt vs a.md 是两个独立文件）。
+    write_file(src / "ext.txt", "txt");
+    write_file(dst / "ext.md", "md");
+    items.clear();
+    {
+        OperationItem item;
+        item.source_path = (src / "ext.txt").wstring();
+        item.target_path = (dst / "ext.txt").wstring();
+        item.display_name = L"ext.txt";
+        items.push_back(item);
+    }
+    report = ExecuteOperation(OperationKind::Copy, items, cancelled,
+                              no_progress, nullptr, ask_overwrite, nullptr);
+    check(report.succeeded() == 1 && read_file(dst / "ext.txt") == "txt",
+          "matrix: different extension is not a conflict");
+    check(read_file(dst / "ext.md") == "md",
+          "matrix: different-extension target preserved");
+
+    // 规则：Delete 的目标是回收站（契约 §1），不是永久删除。
+    // 证据：操作成功 + 原路径消失 + 报告无失败；回收站内部由系统管理，
+    // 本测试不直接断言 $Recycle.Bin 的内部结构（环境相关）。
+    {
+        const fs::path recycle_src = root / "recycle-me.txt";
+        write_file(recycle_src, "recoverable");
+        items.clear();
+        OperationItem item;
+        item.source_path = recycle_src.wstring();
+        item.target_path = recycle_src.wstring();
+        item.display_name = L"recycle-me.txt";
+        items.push_back(item);
+        cancelled = false;
+        report = ExecuteOperation(OperationKind::Delete, items, cancelled,
+                                  no_progress, nullptr, ask_overwrite, nullptr);
+        check(report.succeeded() == 1 && !fs::exists(recycle_src),
+              "matrix: delete removes source via recycle bin");
+        check(!report.failed(), "matrix: delete reports no failure");
+    }
+
+    // 规则：Unicode NFC vs NFD 不冲突（NTFS 不做规范化，契约 §2）。
+    // 用显式 UTF-16 转义构造，避免源码文件编码影响。
+    {
+        const std::wstring nfc = L"caf\u00e9.txt";
+        const std::wstring nfd = L"cafe\u0301.txt";
+        fs::remove_all(dst / nfc);
+        fs::remove_all(dst / nfd);
+        write_file(src / nfc, "nfc-source");
+        write_file(dst / nfd, "nfd-target");
+        items.clear();
+        OperationItem item;
+        item.source_path = (src / nfc).wstring();
+        item.target_path = (dst / nfc).wstring();
+        item.display_name = nfc;
+        items.push_back(item);
+        report = ExecuteOperation(OperationKind::Copy, items, cancelled,
+                                  no_progress, nullptr, ask_overwrite, nullptr);
+        check(report.succeeded() == 1, "matrix: NFC vs NFD is not a conflict");
+        check(fs::exists(dst / nfd) && read_file(dst / nfd) == "nfd-target",
+              "matrix: NFD-named target preserved");
+    }
+
+    // 规则：目标为目录时不能覆盖（类型冲突），策略返回 Overwrite 也不应删除目录。
+    fs::create_directories(dst / "typedir");
+    write_file(src / "typedir", "source-file");
+    items.clear();
+    {
+        OperationItem item;
+        item.source_path = (src / "typedir").wstring();
+        item.target_path = (dst / "typedir").wstring();
+        item.display_name = L"typedir";
+        items.push_back(item);
+    }
+    report = ExecuteOperation(OperationKind::Copy, items, cancelled,
+                              no_progress, nullptr, ask_overwrite, nullptr);
+    check(fs::is_directory(dst / "typedir"),
+          "matrix: file-over-directory never replaces directory");
+
+    // 规则：目录对目录合并，逐项判定；同名文件按策略覆盖。
+    fs::remove_all(src / "merged");
+    fs::remove_all(dst / "merged");
+    fs::create_directories(src / "merged" / "inner");
+    fs::create_directories(dst / "merged" / "inner");
+    write_file(src / "merged" / "a.txt", "new-a");
+    write_file(dst / "merged" / "a.txt", "old-a");
+    write_file(src / "merged" / "inner" / "b.txt", "new-b");
+    items.clear();
+    {
+        OperationItem item;
+        item.source_path = (src / "merged").wstring();
+        item.target_path = (dst / "merged").wstring();
+        item.display_name = L"merged";
+        item.is_directory = true;  // 契约要求目录合并，不能当文件复制
+        items.push_back(item);
+    }
+    report = ExecuteOperation(OperationKind::Copy, items, cancelled,
+                              no_progress, nullptr, ask_overwrite, nullptr);
+    check(read_file(dst / "merged" / "a.txt") == "new-a",
+          "matrix: directory merge applies overwrite policy");
+    check(read_file(dst / "merged" / "inner" / "b.txt") == "new-b",
+          "matrix: directory merge recurses into subdirs");
+
+    // 规则：跳过策略保留目标原内容。
+    write_file(src / "skipme.txt", "source");
+    write_file(dst / "skipme.txt", "target");
+    items.clear();
+    {
+        OperationItem item;
+        item.source_path = (src / "skipme.txt").wstring();
+        item.target_path = (dst / "skipme.txt").wstring();
+        item.display_name = L"skipme.txt";
+        items.push_back(item);
+    }
+    report = ExecuteOperation(OperationKind::Copy, items, cancelled,
+                              no_progress, nullptr, ask_skip, nullptr);
+    check(read_file(dst / "skipme.txt") == "target",
+          "matrix: skip policy preserves target");
+
+    // 规则：源不存在时失败并给出明确原因，不静默跳过。
+    items.clear();
+    {
+        OperationItem item;
+        item.source_path = (src / "does-not-exist.txt").wstring();
+        item.target_path = (dst / "does-not-exist.txt").wstring();
+        item.display_name = L"does-not-exist.txt";
+        items.push_back(item);
+    }
+    report = ExecuteOperation(OperationKind::Copy, items, cancelled,
+                              no_progress, nullptr, ask_overwrite, nullptr);
+    check(report.outcomes.size() == 1 &&
+          report.outcomes[0].result == ItemResult::Failed,
+          "matrix: missing source reports failure");
+    check(!fs::exists(dst / "does-not-exist.txt"),
+          "matrix: missing source creates no target");
+
+    // 失败原因文案不为空
     for (int i = 1; i <= 10; ++i) {
         const auto* text = ReasonText(static_cast<FailureReason>(i));
         check(text != nullptr && text[0] != L'\0', "failure reason has text");

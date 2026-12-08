@@ -149,10 +149,15 @@ NameIndex BuildNameIndex(const std::wstring& dir) {
 }
 
 // 递归复制目录。返回是否成功，失败项追加到 outcomes。
+// 目录合并：契约 §2 要求逐项判定冲突策略，不能无条件 FAIL_IF_EXISTS。
+// on_conflict / batch_policy 与顶层执行共享，避免绕过用户选择的策略。
 bool CopyDirectoryRecursive(const std::wstring& source, const std::wstring& target,
                             std::vector<OperationOutcome>& outcomes,
                             std::atomic<bool>& cancelled,
-                            std::uint64_t& bytes_copied) {
+                            std::uint64_t& bytes_copied,
+                            ConflictPolicy& batch_policy,
+                            ConflictCallback on_conflict,
+                            void* conflict_context) {
     if (cancelled.load()) return false;
 
     if (!CreateDirectoryW(target.c_str(), nullptr)) {
@@ -185,11 +190,49 @@ bool CopyDirectoryRecursive(const std::wstring& source, const std::wstring& targ
         const bool is_dir = (find_data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 
         if (is_dir) {
-            if (!CopyDirectoryRecursive(src, dst, outcomes, cancelled, bytes_copied)) ok = false;
+            if (!CopyDirectoryRecursive(src, dst, outcomes, cancelled, bytes_copied,
+                                        batch_policy, on_conflict, conflict_context)) ok = false;
         } else {
-            BOOL fail_if_exists = TRUE;
+            // 同名文件按冲突策略处理（契约 §2 目录合并逐项判定）。
+            bool skip_this = false;
+            if (GetFileAttributesW(dst.c_str()) != INVALID_FILE_ATTRIBUTES) {
+                ConflictPolicy policy = batch_policy;
+                if (policy == ConflictPolicy::Ask && on_conflict) {
+                    policy = on_conflict(conflict_context, OperationItem{}, false, false);
+                    if (policy == ConflictPolicy::OverwriteAll) batch_policy = ConflictPolicy::Overwrite;
+                    if (policy == ConflictPolicy::SkipAll) batch_policy = ConflictPolicy::Skip;
+                }
+                if (policy == ConflictPolicy::Cancel) {
+                    cancelled.store(true);
+                    break;
+                }
+                if (policy == ConflictPolicy::Skip || policy == ConflictPolicy::SkipAll) {
+                    OperationOutcome outcome;
+                    outcome.item.source_path = src;
+                    outcome.item.target_path = dst;
+                    outcome.item.display_name = name;
+                    outcome.result = ItemResult::Skipped;
+                    outcome.reason = FailureReason::NameConflict;
+                    outcome.detail = L"目录合并：用户选择跳过";
+                    outcomes.push_back(std::move(outcome));
+                    skip_this = true;
+                } else if (!DeleteFileW(dst.c_str())) {
+                    const DWORD error = GetLastError();
+                    OperationOutcome outcome;
+                    outcome.item.source_path = src;
+                    outcome.item.target_path = dst;
+                    outcome.result = ItemResult::Failed;
+                    outcome.reason = ReasonFromError(error);
+                    outcome.detail = ErrorText(error);
+                    outcomes.push_back(std::move(outcome));
+                    ok = false;
+                    skip_this = true;
+                }
+            }
+            if (skip_this) continue;
+
             if (!CopyFileExW(src.c_str(), dst.c_str(), nullptr, nullptr,
-                             &fail_if_exists, COPY_FILE_FAIL_IF_EXISTS)) {
+                             nullptr, 0)) {
                 const DWORD error = GetLastError();
                 OperationOutcome outcome;
                 outcome.item.source_path = src;
@@ -384,7 +427,8 @@ OperationReport ExecuteOperation(
         case OperationKind::Copy:
             if (item.is_directory) {
                 success = CopyDirectoryRecursive(item.source_path, item.target_path,
-                                                 report.outcomes, cancelled, report.bytes_copied);
+                                                 report.outcomes, cancelled, report.bytes_copied,
+                                                 batch_policy, on_conflict, conflict_context);
             } else {
                 success = CopyFileExW(item.source_path.c_str(), item.target_path.c_str(),
                                       nullptr, nullptr, nullptr, 0) != FALSE;
