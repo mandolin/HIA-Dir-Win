@@ -7,6 +7,7 @@
 // renderer, builds a four-pane workspace, handles layout shortcuts
 // (Ctrl+1/2/4/8/6) and renders the split tree with file lists.</en>
 // </lang>
+#include "generated/version.h"
 #include "file_operations.h"
 #include "hit_test.h"
 #include "async_enumerator.h"
@@ -736,6 +737,9 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam) {
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
     constexpr wchar_t kClassName[] = L"HIA-Dir-Window";
+
+    // 版本来自单一锚点生成的头；窗口标题保持 HIA-Dir（品牌规则 B1）。
+    OutputDebugStringW(L"HIA-Dir version " HID_VERSION_STRING L"\n");
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);

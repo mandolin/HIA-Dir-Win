@@ -12,6 +12,11 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # 双语 ROP 注释 gate：先于编译运行，失败即中止（ADR-0007）。
+# 版本生成物必须从单一锚点同步（W-hid-P22）。
+Write-Output '=== version generation ==='
+python (Join-Path $PSScriptRoot 'generate-version.py')
+if ($LASTEXITCODE -ne 0) { throw 'version generation failed' }
+
 Write-Output '=== bilingual comment profile gate ==='
 & (Join-Path $PSScriptRoot 'check-comment-profile.ps1') -Root (Split-Path -Parent $PSScriptRoot)
 if ($LASTEXITCODE -ne 0) { throw 'comment profile gate failed' }

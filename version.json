@@ -1,0 +1,6 @@
+{
+  "version": "0.1.0",
+  "stage": "alpha",
+  "released": [],
+  "note": "应用版本锚点（单一来源）。语义化版本 MAJOR.MINOR.PATCH；已发布修正用 -fix.N。数据结构版本 kLayoutVersion 独立，不在此处定义。"
+}

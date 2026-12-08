@@ -7,6 +7,7 @@
 # </lang>
 """Negative gate proofs for HIA-Dir layered gates."""
 
+import json
 import shutil
 import subprocess
 import sys
@@ -99,6 +100,26 @@ def proof_empty_site(tmp: Path) -> bool:
     return passed
 
 
+def proof_version_drift(tmp: Path) -> bool:
+    """Change the anchor version but leave CHANGELOG stale; gate must fail."""
+    root = tmp / "bad-version"
+    shutil.copytree(REPO, root, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("build", ".git"))
+    anchor = root / "version.json"
+    data = json.loads(anchor.read_text(encoding="utf-8"))
+    data["version"] = "9.9.9"
+    anchor.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                      encoding="utf-8")
+    result = run([sys.executable, str(root / "scripts" / "check-version.py")],
+                 root)
+    passed = result.returncode != 0
+    print(f"{'PASS' if passed else 'FAIL'} negative/version-drift: "
+          f"gate exit={result.returncode}")
+    if not passed:
+        print(result.stdout[-500:])
+    return passed
+
+
 def main() -> int:
     results = []
     with tempfile.TemporaryDirectory(prefix="hid-gate-negative-") as td:
@@ -107,6 +128,7 @@ def main() -> int:
         results.append(proof_accessibility_theme(tmp))
         results.append(proof_accessibility_shortcut(tmp))
         results.append(proof_empty_site(tmp))
+        results.append(proof_version_drift(tmp))
 
     passed = sum(results)
     print(f"negative_proofs={passed}/{len(results)}")
