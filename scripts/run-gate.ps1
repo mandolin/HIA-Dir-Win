@@ -81,6 +81,18 @@ if ($Level -eq 'L2') {
         finally { Pop-Location }
     }
 
+    Invoke-Check 'L2/release-gate' {
+        Push-Location $repo
+        try { python (Join-Path $scriptDir 'check-release.py') }
+        finally { Pop-Location }
+    }
+
+    Invoke-Check 'L2/isolated-smoke' {
+        Push-Location $repo
+        try { python (Join-Path $scriptDir 'smoke-release.py') }
+        finally { Pop-Location }
+    }
+
     Invoke-Check 'L2/perf-evidence' {
         # 性能门禁档（10 万/100 万）尚未实测，不伪造通过。
         # 这里只检查是否已有结构化证据文件。
