@@ -33,6 +33,9 @@ def load_anchor() -> dict:
 def generate(data: dict) -> None:
     version = data["version"]
     stage = data.get("stage", "alpha")
+    date = data.get("date", "")
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", date):
+        raise SystemExit(f"invalid or missing date in anchor: {date!r}")
     major, minor, patch = re.match(r"^(\d+)\.(\d+)\.(\d+)", version).groups()
 
     HEADER.parent.mkdir(parents=True, exist_ok=True)
@@ -46,7 +49,8 @@ def generate(data: dict) -> None:
         f"#define HID_VERSION_MAJOR {major}\n"
         f"#define HID_VERSION_MINOR {minor}\n"
         f"#define HID_VERSION_PATCH {patch}\n"
-        f'#define HID_VERSION_STAGE L"{stage}"\n',
+        f'#define HID_VERSION_STAGE L"{stage}"\n'
+        f'#define HID_VERSION_DATE L"{date}"\n',
         encoding="utf-8",
     )
 

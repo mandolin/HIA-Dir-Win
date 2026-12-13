@@ -9,3 +9,4 @@
 #define HID_VERSION_MINOR 1
 #define HID_VERSION_PATCH 0
 #define HID_VERSION_STAGE L"alpha"
+#define HID_VERSION_DATE L"2026-12-05"
