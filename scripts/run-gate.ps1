@@ -46,6 +46,12 @@ if ($Level -in @('L0', 'L1', 'L2')) {
         finally { Pop-Location }
     }
 
+    Invoke-Check 'L0/command-registry' {
+        Push-Location $repo
+        try { python (Join-Path $scriptDir 'check-commands.py') }
+        finally { Pop-Location }
+    }
+
     Invoke-Check 'L0/version-consistency' {
         Push-Location $repo
         try { python (Join-Path $scriptDir 'check-version.py') }

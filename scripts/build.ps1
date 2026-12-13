@@ -13,6 +13,10 @@ $ErrorActionPreference = 'Stop'
 
 # 双语 ROP 注释 gate：先于编译运行，失败即中止（ADR-0007）。
 # 版本生成物必须从单一锚点同步（W-hid-P22）。
+# 命令帮助页从注册表生成（W-hid-P25）。
+python (Join-Path $PSScriptRoot 'generate-commands-doc.py')
+if ($LASTEXITCODE -ne 0) { throw 'command doc generation failed' }
+
 Write-Output '=== version generation ==='
 python (Join-Path $PSScriptRoot 'generate-version.py')
 if ($LASTEXITCODE -ne 0) { throw 'version generation failed' }

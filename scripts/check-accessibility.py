@@ -8,29 +8,16 @@
 # </lang>
 """Local accessibility gate for HIA-Dir."""
 
+import json
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 
-# 使用说明中承诺的快捷键 → main.cpp 中必须出现的绑定标记。
-KEY_BINDINGS = {
-    "Ctrl+1": "'1'",
-    "Ctrl+2": "'2'",
-    "Ctrl+4": "'4'",
-    "Ctrl+8": "'8'",
-    "Ctrl+6": "'6'",
-    "Ctrl+Tab": "VK_TAB",
-    "Ctrl+T": "'T'",
-    "Ctrl+S": "'S'",
-    "Ctrl+D": "'D'",
-    "Ctrl+G": "'G'",
-    "Ctrl+H": "'H'",
-    "Ctrl+F": "'F'",
-    "Ctrl+V": "'V'",
-    "Delete": "VK_DELETE",
-    "Esc": "VK_ESCAPE",
-}
+# 快捷键绑定从 commands.json 单一来源派生（W-hid-P25），不再维护第二份清单。
+# 检查范围因此从旧 15 条扩展到全部 20 条（含 Ctrl+Shift+F/C 等）。
+_registry = json.loads((REPO / "commands.json").read_text(encoding="utf-8"))
+KEY_BINDINGS = {c["key"]: c["code_marker"] for c in _registry["commands"]}
 
 
 def main() -> int:

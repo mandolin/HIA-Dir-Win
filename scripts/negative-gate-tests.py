@@ -120,10 +120,31 @@ def proof_version_drift(tmp: Path) -> bool:
     return passed
 
 
+def proof_command_conflict(tmp: Path) -> bool:
+    """Duplicate shortcut in command registry must fail the gate."""
+    root = tmp / "bad-commands"
+    shutil.copytree(REPO, root, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("build", ".git"))
+    registry = root / "commands.json"
+    data = json.loads(registry.read_text(encoding="utf-8"))
+    data["commands"][1]["key"] = data["commands"][0]["key"]
+    registry.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8")
+    result = run([sys.executable, str(root / "scripts" / "check-commands.py")],
+                 root)
+    passed = result.returncode != 0
+    print(f"{'PASS' if passed else 'FAIL'} negative/command-conflict: "
+          f"gate exit={result.returncode}")
+    if not passed:
+        print(result.stdout[-500:])
+    return passed
+
+
 def main() -> int:
     results = []
     with tempfile.TemporaryDirectory(prefix="hid-gate-negative-") as td:
         tmp = Path(td)
+        results.append(proof_command_conflict(tmp))
         results.append(proof_comment_profile(tmp))
         results.append(proof_accessibility_theme(tmp))
         results.append(proof_accessibility_shortcut(tmp))

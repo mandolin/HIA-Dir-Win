@@ -1,0 +1,26 @@
+{
+  "schema": "hia-dir-command-registry-v1",
+  "note": "命令注册表单一来源（W-hid-P25）。code_marker 是 main.cpp 中必须出现的绑定标记；doc_key 是 docs/usage.md 中的快捷键文本。",
+  "commands": [
+    { "id": "layout.single",    "key": "Ctrl+1",          "code_marker": "'1'",      "zh": "单窗格",          "en": "Single pane" },
+    { "id": "layout.two",       "key": "Ctrl+2",          "code_marker": "'2'",      "zh": "双窗格",          "en": "Two panes" },
+    { "id": "layout.four",      "key": "Ctrl+4",          "code_marker": "'4'",      "zh": "四窗格",          "en": "Four panes" },
+    { "id": "layout.eight",     "key": "Ctrl+8",          "code_marker": "'8'",      "zh": "八窗格",          "en": "Eight panes" },
+    { "id": "layout.sixteen",   "key": "Ctrl+6",          "code_marker": "'6'",      "zh": "十六窗格",        "en": "Sixteen panes" },
+    { "id": "pane.next",        "key": "Ctrl+Tab",        "code_marker": "VK_TAB",   "zh": "下一窗格",        "en": "Next pane" },
+    { "id": "pane.prev",        "key": "Ctrl+Shift+Tab",  "code_marker": "VK_TAB",   "zh": "上一窗格",        "en": "Previous pane" },
+    { "id": "view.tree",        "key": "Ctrl+T",          "code_marker": "'T'",      "zh": "目录树三态",      "en": "Cycle tree mode" },
+    { "id": "view.status",      "key": "Ctrl+S",          "code_marker": "'S'",      "zh": "状态栏三态",      "en": "Cycle status bar" },
+    { "id": "view.theme",       "key": "Ctrl+D",          "code_marker": "'D'",      "zh": "主题循环",        "en": "Cycle theme" },
+    { "id": "layout.save",      "key": "Ctrl+G",          "code_marker": "'G'",      "zh": "保存布局",        "en": "Save layout" },
+    { "id": "layout.restore",   "key": "Ctrl+H",          "code_marker": "'H'",      "zh": "恢复布局",        "en": "Restore layout" },
+    { "id": "find.filter",      "key": "Ctrl+F",          "code_marker": "'F'",      "zh": "即时过滤",        "en": "Quick filter" },
+    { "id": "find.recursive",   "key": "Ctrl+Shift+F",    "code_marker": "'F'",      "zh": "递归搜索",        "en": "Recursive search" },
+    { "id": "compare.neighbor", "key": "Ctrl+Shift+C",    "code_marker": "'C'",      "zh": "相邻窗格比较",    "en": "Compare with neighbor" },
+    { "id": "edit.copy",        "key": "Ctrl+C",          "code_marker": "'C'",      "zh": "复制选中项",      "en": "Copy selection" },
+    { "id": "edit.cut",         "key": "Ctrl+X",          "code_marker": "'X'",      "zh": "剪切选中项",      "en": "Cut selection" },
+    { "id": "edit.paste",       "key": "Ctrl+V",          "code_marker": "'V'",      "zh": "粘贴到窗格",      "en": "Paste into pane" },
+    { "id": "edit.delete",      "key": "Delete",          "code_marker": "VK_DELETE","zh": "删除到回收站",    "en": "Delete to recycle bin" },
+    { "id": "view.exit",        "key": "Esc",             "code_marker": "VK_ESCAPE","zh": "退出过滤/结果",   "en": "Exit filter/results" }
+  ]
+}
