@@ -26,6 +26,7 @@ enum class MatchMode : std::uint8_t {
     Substring = 0,  // 名称包含
     Prefix = 1,     // 名称前缀
     Exact = 2,      // 全名相等（大小写不敏感）
+    Wildcard = 3,   // 通配符 * / ?，用 PathMatchSpecW（W-hid-P26）
 };
 
 // 过滤条件。

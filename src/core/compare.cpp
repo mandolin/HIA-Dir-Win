@@ -127,4 +127,31 @@ const wchar_t* ResultText(CompareResult result) noexcept {
     }
 }
 
+std::vector<std::size_t> RowsWithResult(const CompareReport& report,
+                                        CompareResult result) {
+    std::vector<std::size_t> rows;
+    for (std::size_t i = 0; i < report.rows.size(); ++i) {
+        if (report.rows[i].result == result) rows.push_back(i);
+    }
+    return rows;
+}
+
+std::vector<std::size_t> DifferenceRows(const CompareReport& report) {
+    std::vector<std::size_t> rows;
+    rows.reserve(report.left_only + report.right_only + report.different);
+    for (std::size_t i = 0; i < report.rows.size(); ++i) {
+        if (report.rows[i].result != CompareResult::Same) rows.push_back(i);
+    }
+    return rows;
+}
+
+std::size_t NextDifference(const CompareReport& report, std::size_t from) {
+    if (report.rows.empty()) return std::wstring::npos;
+    for (std::size_t step = 1; step <= report.rows.size(); ++step) {
+        const std::size_t i = (from + step) % report.rows.size();
+        if (report.rows[i].result != CompareResult::Same) return i;
+    }
+    return std::wstring::npos;
+}
+
 } // namespace hid

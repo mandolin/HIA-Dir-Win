@@ -10,6 +10,7 @@
 
 #include "snapshot.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -57,5 +58,13 @@ CompareReport CompareSnapshots(const DirectorySnapshot& left,
                                CompareField field);
 
 const wchar_t* ResultText(CompareResult result) noexcept;
+
+// 差异导航（W-hid-P26）：按类别筛选行索引，或在不相等的行间循环跳转。
+// 只读，不改变报告；返回的索引可直接用于 UI 选中。
+std::vector<std::size_t> RowsWithResult(const CompareReport& report,
+                                        CompareResult result);
+std::vector<std::size_t> DifferenceRows(const CompareReport& report);
+// from 为当前行索引，返回下一个差异行索引（循环）；无差异时返回 npos。
+std::size_t NextDifference(const CompareReport& report, std::size_t from);
 
 } // namespace hid

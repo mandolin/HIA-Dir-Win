@@ -39,6 +39,15 @@ int wmain(int argc, wchar_t** argv) {
     });
     std::wprintf(L"filter: hits=%zu ms=%.1f\n", filtered, filter_ms);
 
+    // 通配符过滤（W-hid-P26）：新路径需有基准，不能只测旧 Substring。
+    query.text = L"file_*.txt";
+    query.mode = MatchMode::Wildcard;
+    std::size_t wildcard_hits = 0;
+    const double wildcard_ms = elapsed_ms([&] {
+        wildcard_hits = FilterSnapshot(snapshot, query).size();
+    });
+    std::wprintf(L"filter_wildcard: hits=%zu ms=%.1f\n", wildcard_hits, wildcard_ms);
+
     // 比较：同一快照与自身比较（最坏情况，全量配对）。
     CompareReport report;
     const double compare_ms = elapsed_ms([&] {

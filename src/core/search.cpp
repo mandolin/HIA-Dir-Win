@@ -31,6 +31,39 @@ bool ContainsOrdinal(const std::wstring& text, const std::wstring& pattern,
     return false;
 }
 
+// 通配符匹配：* 匹配任意长度（含空），? 匹配单个字符。
+// 线性双指针算法，无回溯；大小写规则由 match_case 控制（W-hid-P26）。
+bool WildcardMatches(const std::wstring& name, const std::wstring& pattern,
+                     bool match_case) noexcept {
+    std::size_t n = 0, p = 0;
+    std::size_t star = std::wstring::npos;
+    std::size_t star_match = 0;
+
+    auto equal = [&](wchar_t a, wchar_t b) noexcept {
+        if (a == b) return true;
+        if (match_case) return false;
+        const wchar_t la[2] = {a, 0};
+        const wchar_t lb[2] = {b, 0};
+        return CompareStringOrdinal(la, 1, lb, 1, TRUE) == CSTR_EQUAL;
+    };
+
+    while (n < name.size()) {
+        if (p < pattern.size() && (pattern[p] == L'?' || equal(name[n], pattern[p]))) {
+            ++n; ++p;
+        } else if (p < pattern.size() && pattern[p] == L'*') {
+            star = p++;
+            star_match = n;
+        } else if (star != std::wstring::npos) {
+            p = star + 1;
+            n = ++star_match;
+        } else {
+            return false;
+        }
+    }
+    while (p < pattern.size() && pattern[p] == L'*') ++p;
+    return p == pattern.size();
+}
+
 } // namespace
 
 bool NameMatches(const std::wstring& name, const std::wstring& pattern,
@@ -48,6 +81,11 @@ bool NameMatches(const std::wstring& name, const std::wstring& pattern,
         return CompareStringOrdinal(name.data(), static_cast<int>(pattern.size()),
                                     pattern.data(), static_cast<int>(pattern.size()),
                                     match_case ? FALSE : TRUE) == CSTR_EQUAL;
+
+    case MatchMode::Wildcard:
+        // 自实现 * / ? 匹配，不引入 shlwapi 依赖（W-hid-P26）。
+        // 大小写规则与其余模式一致，由 match_case 控制。
+        return WildcardMatches(name, pattern, match_case);
 
     case MatchMode::Substring:
     default:

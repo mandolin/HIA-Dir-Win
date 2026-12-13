@@ -32,8 +32,10 @@ def main() -> int:
     t0 = time.perf_counter()
     created = 0
     for i in range(ns.count):
-        sub = root / f"d{i % ns.subdirs:04d}"
-        sub.mkdir(exist_ok=True)
+        # subdirs=1 应平铺到 root，便于只枚举顶层的基准工具使用。
+        sub = root if ns.subdirs == 1 else root / f"d{i % ns.subdirs:04d}"
+        if sub != root:
+            sub.mkdir(exist_ok=True)
         path = sub / f"file_{i:08d}.txt"
         if not path.exists():
             # 空文件即可：枚举成本来自目录项数量，不是文件大小。

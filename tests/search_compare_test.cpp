@@ -6,6 +6,7 @@
 #include "snapshot.h"
 #include "search.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -104,6 +105,46 @@ int main() {
         }
     }
     check(has_report_pair, "case-insensitive name pairing in compare");
+
+    // ===== W-hid-P26：通配符匹配 =====
+    check(NameMatches(L"report.txt", L"*.txt", MatchMode::Wildcard, false),
+          "wildcard: *.txt matches report.txt");
+    check(!NameMatches(L"report.txt", L"*.md", MatchMode::Wildcard, false),
+          "wildcard: *.md rejects report.txt");
+    check(NameMatches(L"a1.txt", L"a?.txt", MatchMode::Wildcard, false),
+          "wildcard: ? matches one char");
+    check(!NameMatches(L"a12.txt", L"a?.txt", MatchMode::Wildcard, false),
+          "wildcard: ? rejects two chars");
+    check(NameMatches(L"notes.md", L"N*", MatchMode::Wildcard, false),
+          "wildcard: case-insensitive by default");
+    check(!NameMatches(L"notes.md", L"N*", MatchMode::Wildcard, true),
+          "wildcard: match_case honored");
+    check(NameMatches(L"abc", L"a*b*c", MatchMode::Wildcard, false),
+          "wildcard: multiple stars");
+
+    // ===== W-hid-P26：差异导航 =====
+    {
+        const auto left_rows = RowsWithResult(report, CompareResult::LeftOnly);
+        check(left_rows.size() == report.left_only, "navigate: left-only row count");
+        const auto diffs = DifferenceRows(report);
+        const std::size_t expected_diffs =
+            report.left_only + report.right_only + report.different;
+        check(diffs.size() == expected_diffs, "navigate: all differences listed");
+
+        // 循环跳转：反复调用应循环访问全部差异行，不越界、不漏项。
+        // 用集合去重：差异数为 n 时，访问 n 次后应恰好覆盖 n 个不同索引。
+        std::size_t cursor = report.rows.empty() ? 0 : report.rows.size() - 1;
+        std::vector<std::size_t> visited;
+        for (std::size_t i = 0; i < expected_diffs; ++i) {
+            const std::size_t next = NextDifference(report, cursor);
+            if (next == std::wstring::npos) break;
+            visited.push_back(next);
+            cursor = next;
+        }
+        std::sort(visited.begin(), visited.end());
+        visited.erase(std::unique(visited.begin(), visited.end()), visited.end());
+        check(visited == diffs, "navigate: cyclic jump covers all differences");
+    }
 
     fs::remove_all(root);
     std::printf("\nfailures=%d\n", failures);
