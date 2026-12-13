@@ -191,6 +191,14 @@ if ($TestOnly) {
 }
 
 Write-Output '=== application ==='
+# Windows 版本资源：先由 rc.exe 编译为 .res，再随应用链接。
+$rcExe = Join-Path $sdkRoot "Bin\$sdkVer\x64\rc.exe"
+if (-not (Test-Path -LiteralPath $rcExe)) { throw "rc.exe not found: $rcExe" }
+$resFile = Join-Path $out 'version.res'
+$rcSrc = Join-Path $src 'generated\version.rc'
+& $rcExe /nologo /fo $resFile $rcSrc
+if ($LASTEXITCODE -ne 0) { throw 'version resource compilation failed' }
+
 $appExe = Invoke-Cl @(
     (Join-Path $src 'main.cpp'),
     (Join-Path $src 'core\layout_tree.cpp'),
@@ -205,5 +213,5 @@ $appExe = Invoke-Cl @(
     (Join-Path $src 'ui\theme.cpp'),
     (Join-Path $src 'ui\hit_test.cpp'),
     (Join-Path $src 'render\renderer.cpp')
-) 'hia-dir.exe' @('user32.lib', 'gdi32.lib', 'd2d1.lib', 'dwrite.lib', 'dxguid.lib', 'shell32.lib', 'ole32.lib')
+) 'hia-dir.exe' @('user32.lib', 'gdi32.lib', 'd2d1.lib', 'dwrite.lib', 'dxguid.lib', 'shell32.lib', 'ole32.lib', $resFile)
 Write-Output "built=$appExe"

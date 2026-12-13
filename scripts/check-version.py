@@ -18,6 +18,7 @@ HEADER = REPO / "src" / "generated" / "version.h"
 DOC = REPO / "docs" / "version.md"
 CHANGELOG = REPO / "CHANGELOG.md"
 GENERATOR = REPO / "scripts" / "generate-version.py"
+VERSION_RC = REPO / "src" / "generated" / "version.rc"
 
 
 def main() -> int:
@@ -34,18 +35,21 @@ def main() -> int:
     # 生成物是否由锚点重新生成后保持一致（检测手改）。
     before_header = HEADER.read_bytes() if HEADER.exists() else b""
     before_doc = DOC.read_bytes() if DOC.exists() else b""
+    before_rc = VERSION_RC.read_bytes() if VERSION_RC.exists() else b""
     result = subprocess.run([sys.executable, str(GENERATOR)],
                             capture_output=True, text=True, timeout=30)
     if result.returncode != 0:
         print(f"FAIL generator: {result.stderr.strip()}")
         return 1
-    if not HEADER.exists() or not DOC.exists():
+    if not HEADER.exists() or not DOC.exists() or not VERSION_RC.exists():
         print("FAIL generator did not produce artifacts")
         return 1
     if HEADER.read_bytes() != before_header:
         failures.append("version.h differs from generated output (hand-edited?)")
     if DOC.read_bytes() != before_doc:
         failures.append("docs/version.md differs from generated output (hand-edited?)")
+    if VERSION_RC.read_bytes() != before_rc:
+        failures.append("version.rc differs from generated output (hand-edited?)")
 
     header_text = HEADER.read_text(encoding="utf-8")
     expected = f'#define HID_VERSION_STRING L"{version}"\n'
