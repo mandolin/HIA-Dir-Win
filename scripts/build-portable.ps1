@@ -41,6 +41,9 @@ New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 Copy-Item -LiteralPath $exe -Destination (Join-Path $stageDir 'hia-dir.exe')
 Copy-Item -LiteralPath (Join-Path $repo 'CHANGELOG.md') -Destination (Join-Path $stageDir 'CHANGELOG.md')
 Copy-Item -LiteralPath (Join-Path $repo 'docs\usage.md') -Destination (Join-Path $stageDir '使用说明.md')
+Copy-Item -LiteralPath (Join-Path $repo 'docs\commands.md') -Destination (Join-Path $stageDir '命令与快捷键.md') -ErrorAction SilentlyContinue
+# 18 套 HugeRTE 主题包随便携版分发（C-hid-P6-S1 B0）。
+Copy-Item -LiteralPath (Join-Path $repo 'theme-packs') -Destination (Join-Path $stageDir 'theme-packs') -Recurse -Force
 
 $readme = @"
 # HIA-Dir $version（便携版）
@@ -49,7 +52,8 @@ $readme = @"
 
 1. 解压到任意目录。
 2. 双击 `hia-dir.exe` 启动。需要 Windows 10/11 x64。
-3. 快捷键与操作见 `使用说明.md`；版本记录见 `CHANGELOG.md`。
+3. 快捷键与操作见 `使用说明.md`、`命令与快捷键.md`；版本记录见 `CHANGELOG.md`。
+4. `theme-packs/` 内含 18 套 HugeRTE 内置主题，主题 UI 入口与持久化在打磨中。
 
 ## 便携边界
 
@@ -59,7 +63,7 @@ $readme = @"
 
 ## 版本
 
-版本 `$version`（$($anchor.stage)）。当前为开发版本，未封版。
+版本 `$version`（$($anchor.stage)）。测试版候选，供打磨试用。
 "@
 [IO.File]::WriteAllText((Join-Path $stageDir 'README.md'), $readme,
                         (New-Object Text.UTF8Encoding($false)))

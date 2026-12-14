@@ -1,6 +1,18 @@
 # CHANGELOG
 
-所有版本从 `version.json` 单一锚点派生。 Semantic Versioning `MAJOR.MINOR.PATCH`；已发布基线的本地修正用 `-fix.N`。0.x 为 alpha，不承诺向后兼容。
+所有版本从 `version.json` 单一锚点派生。 Semantic Versioning `MAJOR.MINOR.PATCH`；已发布基线的本地修正用 `-fix.N`。0.x 为测试版，不承诺向后兼容。
+
+## 0.1.1 — 2026-12-06（测试版候选）
+
+`C-hid-P6-S1` 打磨周期的首个试用候选。在 `0.1.0` 基础上累计：
+
+- 命令注册表单一来源（20 条），门禁覆盖从 15 扩到 20
+- 通配符搜索与比较差异导航
+- 插件宿主首证（manifest / 权限 / 隔离 / 审计），ADR-0010 已通过
+- 18 套 HugeRTE 主题包随产物分发
+- 试用检查清单：`design/software/trial-checklist.md`
+
+本版用于用户实机试用与打磨反馈；主题 UI 选择器与多语言运行时切换在后续打磨中完成。
 
 ## 0.1.0 — 2026-12-05（已发布）
 

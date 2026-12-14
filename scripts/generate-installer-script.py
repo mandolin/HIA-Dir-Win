@@ -49,6 +49,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Files]
 Source: "..\\build\\{exe}"; DestDir: "{{app}}"; Flags: ignoreversion
+; 18 套 HugeRTE 主题包随安装版分发（C-hid-P6-S1 B0）。
+Source: "..\\theme-packs\\*"; DestDir: "{{app}}\\theme-packs"; Flags: ignoreversion
 
 [Dirs]
 ; 用户数据目录独立于安装目录，升级与卸载都不删除。

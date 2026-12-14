@@ -4,9 +4,9 @@
 // </lang>
 #pragma once
 
-#define HID_VERSION_STRING L"0.1.0"
+#define HID_VERSION_STRING L"0.1.1"
 #define HID_VERSION_MAJOR 0
 #define HID_VERSION_MINOR 1
-#define HID_VERSION_PATCH 0
-#define HID_VERSION_STAGE L"alpha"
-#define HID_VERSION_DATE L"2026-12-05"
+#define HID_VERSION_PATCH 1
+#define HID_VERSION_STAGE L"beta"
+#define HID_VERSION_DATE L"2026-12-06"

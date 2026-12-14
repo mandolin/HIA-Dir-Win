@@ -1,6 +1,6 @@
 # 版本
 
-当前版本：`0.1.0`（alpha）
+当前版本：`0.1.1`（beta）
 
 版本锚点是 `version.json`；`src/generated/version.h`、`src/generated/version.rc` 与本文均由 `scripts/generate-version.py` 生成，**不要手工修改生成物**。
 
