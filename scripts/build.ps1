@@ -169,6 +169,14 @@ $searchExe = Invoke-Cl @(
 & $searchExe
 if ($LASTEXITCODE -ne 0) { throw 'search and compare tests failed' }
 
+Write-Output '=== plugin host first-proof tests ==='
+$pluginExe = Invoke-Cl @(
+    (Join-Path $src 'core\plugin_host.cpp'),
+    (Join-Path $tests 'plugin_host_test.cpp')
+) 'plugin_host_test.exe' @()
+& $pluginExe
+if ($LASTEXITCODE -ne 0) { throw 'plugin host tests failed' }
+
 $perfExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),
     (Join-Path $tests 'enum_perf.cpp')
