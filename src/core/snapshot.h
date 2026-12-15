@@ -9,12 +9,19 @@
 // </lang>
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace hid {
+
+// 快照 revision：每次构造分配新值，进程内单调递增，永不复用。
+inline std::uint64_t NextRevision() noexcept {
+    static std::atomic<std::uint64_t> counter{0};
+    return counter.fetch_add(1, std::memory_order_relaxed) + 1;
+}
 
 // 扁平文件记录，固定大小，便于批量存储。
 struct FileRecord {
@@ -29,6 +36,10 @@ struct FileRecord {
 
 // 目录快照：一次枚举的结果。
 struct DirectorySnapshot {
+    // 全局唯一标识。堆地址会被复用，视图缓存必须按 revision 判断失效，
+    // 不能按指针地址（W-hid-P30-S1 崩溃修复）。
+    std::uint64_t revision = NextRevision();
+
     std::wstring path;
     std::vector<FileRecord> records;
     std::vector<wchar_t> string_pool;
@@ -43,6 +54,7 @@ struct DirectorySnapshot {
     }
 
     void clear() noexcept {
+        revision = NextRevision();  // 内容重置即视为新快照，缓存必须失效
         path.clear();
         records.clear();
         string_pool.clear();

@@ -177,6 +177,14 @@ $pluginExe = Invoke-Cl @(
 & $pluginExe
 if ($LASTEXITCODE -ne 0) { throw 'plugin host tests failed' }
 
+Write-Output '=== watcher lifecycle regression ==='
+$watcherExe = Invoke-Cl @(
+    (Join-Path $src 'core\directory_watcher.cpp'),
+    (Join-Path $tests 'watcher_lifecycle_test.cpp')
+) 'watcher_lifecycle_test.exe' @()
+& $watcherExe
+if ($LASTEXITCODE -ne 0) { throw 'watcher lifecycle tests failed' }
+
 $perfExe = Invoke-Cl @(
     (Join-Path $src 'core\snapshot.cpp'),
     (Join-Path $tests 'enum_perf.cpp')

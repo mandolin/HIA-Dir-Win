@@ -360,14 +360,17 @@ void Renderer::DrawPane(const PaneRenderData& data,
         const bool filtering = !filter_text.empty();
         const PaneId cache_key = data.state ? data.state->id : 0;
         auto& cache = filter_cache_[cache_key];
+        // 按 revision 而非堆地址判断失效：布局切换时快照被释放并用相同
+        // 地址重新分配，裸指针比较会误判为未变化，用旧索引访问新快照越界崩溃。
         if (filtering &&
-            (cache.text != filter_text || cache.snapshot != data.snapshot)) {
+            (cache.text != filter_text ||
+             cache.snapshot_revision != data.snapshot->revision)) {
             SearchQuery filter_query;
             filter_query.text = filter_text;
             filter_query.mode = MatchMode::Substring;
             cache.indices = FilterSnapshot(*data.snapshot, filter_query);
             cache.text = filter_text;
-            cache.snapshot = data.snapshot;
+            cache.snapshot_revision = data.snapshot->revision;
         }
         const std::size_t row_total = filtering
             ? cache.indices.size() : data.snapshot->records.size();

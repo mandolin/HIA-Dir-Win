@@ -102,6 +102,10 @@ void PopulatePanes() {
     // 由 WM_TIMER 取回结果替换。避免 16 窗格启动时同步阻塞数秒。
     g_app.render_data.clear();
     g_app.snapshots.clear();
+    // 快照已全部释放，结果模式保存的原快照指针同时失效；
+    // 不清空则 Esc 恢复时会 use-after-free（布局切换崩溃修复）。
+    g_app.saved_snapshots.clear();
+    g_app.result_mode = false;
     g_app.enumerator.CancelAll();
 
     std::size_t index = 0;

@@ -66,7 +66,7 @@ private:
     // （100 万文件全量过滤实测 212 ms，每帧做会卡 UI）。
     struct FilterCache {
         std::wstring text;
-        const DirectorySnapshot* snapshot = nullptr;
+        std::uint64_t snapshot_revision = 0;  // 按 revision 失效，不用堆地址
         std::vector<std::size_t> indices;
     };
     std::unordered_map<PaneId, FilterCache> filter_cache_;

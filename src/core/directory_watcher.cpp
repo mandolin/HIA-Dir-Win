@@ -11,22 +11,23 @@ namespace hid {
 
 DirectoryWatcher::~DirectoryWatcher() {
     shutdown_.store(true);
-    std::vector<WatchEntry*> entries;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        for (auto& [pane, entry] : watches_) {
-            entry->stop.store(true);
-            if (entry->handle != INVALID_HANDLE_VALUE) {
-                CancelIo(entry->handle);
-                CloseHandle(entry->handle);
-                entry->handle = INVALID_HANDLE_VALUE;
-            }
-            entries.push_back(entry.get());
-        }
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& [pane, entry] : watches_) {
+        StopEntryLocked(entry.get());
     }
-    for (auto* entry : entries) {
-        if (entry->thread.joinable()) entry->thread.join();
+    watches_.clear();
+}
+
+// 停止 + join。必须在持锁状态调用（见头文件说明）。
+void DirectoryWatcher::StopEntryLocked(WatchEntry* entry) noexcept {
+    if (!entry) return;
+    entry->stop.store(true);
+    if (entry->handle != INVALID_HANDLE_VALUE) {
+        CancelIo(entry->handle);
+        CloseHandle(entry->handle);
+        entry->handle = INVALID_HANDLE_VALUE;
     }
+    if (entry->thread.joinable()) entry->thread.join();
 }
 
 void DirectoryWatcher::Watch(PaneId pane, const std::wstring& path) {
@@ -34,13 +35,10 @@ void DirectoryWatcher::Watch(PaneId pane, const std::wstring& path) {
     auto it = watches_.find(pane);
     if (it != watches_.end()) {
         if (it->second->path == path && !it->second->stop.load()) return;
-        // 路径变化：停止旧监听（不 erase，等线程自行退出后由析构统一清理）。
-        it->second->stop.store(true);
-        if (it->second->handle != INVALID_HANDLE_VALUE) {
-            CancelIo(it->second->handle);
-            CloseHandle(it->second->handle);
-            it->second->handle = INVALID_HANDLE_VALUE;
-        }
+        // 路径变化：必须 join 旧线程后再替换 unique_ptr。
+        // 否则 joinable 的 std::thread 被销毁会触发 std::terminate，
+        // 表现为布局切换若干次后进程 fastfail 崩溃（0xC0000409）。
+        StopEntryLocked(it->second.get());
     }
 
     auto entry = std::make_unique<WatchEntry>();
@@ -62,14 +60,9 @@ void DirectoryWatcher::Unwatch(PaneId pane) {
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = watches_.find(pane);
     if (it == watches_.end()) return;
-    // 不 erase：WatchThread 持有 entry 裸指针，必须等它退出后才能释放。
-    // 标记停止 + 关闭句柄唤醒阻塞的 ReadDirectoryChangesW。
-    it->second->stop.store(true);
-    if (it->second->handle != INVALID_HANDLE_VALUE) {
-        CancelIo(it->second->handle);
-        CloseHandle(it->second->handle);
-        it->second->handle = INVALID_HANDLE_VALUE;
-    }
+    // 先停线程再 erase；否则 joinable 线程随 entry 销毁会 terminate。
+    StopEntryLocked(it->second.get());
+    watches_.erase(it);
 }
 
 void DirectoryWatcher::WatchThread(WatchEntry* entry) {

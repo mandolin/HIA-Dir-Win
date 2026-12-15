@@ -58,6 +58,9 @@ private:
     std::atomic<bool> shutdown_{false};
 
     void WatchThread(WatchEntry* entry);
+    // 停止一个监视项并 join 其线程。调用方必须持有 mutex_；
+    // WatchThread 在 stop 时直接返回、不再申请 mutex_，因此锁内 join 安全。
+    void StopEntryLocked(WatchEntry* entry) noexcept;
 };
 
 } // namespace hid

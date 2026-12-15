@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <fstream>
 #include <string>
 
@@ -29,6 +30,28 @@ static DirectorySnapshot SnapshotOf(const fs::path& dir) {
 }
 
 int main() {
+    // 布局切换崩溃回归：释放快照后立即新建同类型对象，堆地址常被复用。
+    // revision 必须不同，视图缓存才能正确失效（否则旧索引越界崩溃）。
+    {
+        std::vector<std::unique_ptr<DirectorySnapshot>> held;
+        std::vector<std::uint64_t> revisions;
+        for (int i = 0; i < 32; ++i) {
+            auto s = std::make_unique<DirectorySnapshot>();
+            revisions.push_back(s->revision);
+            held.push_back(std::move(s));
+        }
+        held.clear();  // 释放全部快照
+        for (int i = 0; i < 32; ++i) {
+            auto fresh = std::make_unique<DirectorySnapshot>();
+            check(std::find(revisions.begin(), revisions.end(), fresh->revision) ==
+                      revisions.end(),
+                  "snapshot revision: never reused after freed");
+        }
+        DirectorySnapshot reused;
+        const auto before = reused.revision;
+        reused.clear();
+        check(reused.revision != before, "snapshot revision: clear invalidates");
+    }
     const fs::path root = fs::temp_directory_path() / "hid-search-test";
     fs::remove_all(root);
     const fs::path left = root / "left";
